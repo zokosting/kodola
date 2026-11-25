@@ -34,13 +34,13 @@ document.querySelectorAll('button').forEach(button => {
             case 'Down':        method = 'Input.Down'; break;
             case 'Left':        method = 'Input.Left'; break;
             case 'Right':       method = 'Input.Right'; break;
-            case 'Select':      method = 'Input.Select'; break; // Botón OK
+            // El botón Select actúa como OK en menús y como Play/Pause en vídeo
+            case 'Select':      method = 'Input.Select'; break; 
             case 'Back':        method = 'Input.Back'; break;
             case 'Home':        method = 'Input.Home'; break;
             case 'Info':        method = 'Input.Info'; break;
             
             // Reproducción
-            case 'PlayPause':   method = 'Player.PlayPause'; params = { playerid: 1 }; break;
             case 'Stop':        method = 'Player.Stop'; params = { playerid: 1 }; break;
             
             // Volumen

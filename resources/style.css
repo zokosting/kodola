@@ -19,99 +19,60 @@ html, body {
 /* --- BARRA SUPERIOR --- */
 .top-bar {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
-    height: 10vh;
+    height: 12vh;
     padding: 0 4vw;
     background: linear-gradient(180deg, #1a1a22 0%, #2b2b36 100%);
-    border-bottom: 1px solid #444;
 }
 
-.media-controls {
-    display: flex;
-    gap: 15px;
-}
-
-.btn-small {
-    background-color: #444;
-    color: white;
-    border: none;
-    border-radius: 12px; /* Cuadrado redondeado */
-    width: 60px;
-    height: 60px;
-    font-size: 2rem; /* Icono más grande */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.btn-power {
-    background-color: #a2c11c;
-    color: white;
-    border: none;
-    border-radius: 12px; /* Cuadrado redondeado */
-    width: 70px;
-    height: 60px;
-    font-size: 2.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-}
-
-/* --- CUADRÍCULA PRINCIPAL --- */
+/* --- CUADRÍCULA PRINCIPAL (4x3) --- */
 .remote-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-    gap: 15px; /* Espaciado entre botones */
+    grid-template-rows: repeat(4, 1fr);
+    gap: 2vmin;
     width: 100%;
-    flex-grow: 1; /* Ocupa el espacio restante */
-    padding: 3vh 4vw;
+    flex-grow: 1;
+    padding: 0 4vw 3vh 4vw;
     place-items: center;
 }
 
 /* --- BOTONES CUADRADOS --- */
 .btn-square {
-    width: 22vmin;
-    height: 22vmin;
-    border-radius: 15px; /* Esquinas redondeadas pero forma cuadrada */
+    width: 20vmin; /* Tamaño uniforme para todos */
+    height: 20vmin;
+    border-radius: 3vmin; /* Esquinas redondeadas */
     border: none;
-    font-size: 5.5vmin; /* Iconos mucho más grandes */
-    font-weight: bold;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+    box-shadow: 0 1vmin 2vmin rgba(0,0,0,0.2);
     transition: transform 0.1s, filter 0.1s;
+    cursor: pointer;
 }
 
-/* --- BARRA INFERIOR (VOLUMEN) --- */
-.bottom-bar {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 15vh;
-    gap: 20px;
-    padding: 0 4vw 3vh 4vw;
+/* Estilo para los iconos SVG (los hace grandes y del color del texto) */
+.btn-square svg {
+    width: 55%;
+    height: 55%;
+    fill: currentColor;
 }
 
-.btn-wide {
-    flex: 1;
-    max-width: 200px;
-    height: 80px;
-    border-radius: 15px;
-    border: none;
-    font-size: 2.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 6px 12px rgba(0,0,0,0.2);
-    transition: transform 0.1s, filter 0.1s;
+/* Botón de apagar un poco más pequeño y destacado */
+.power {
+    width: 14vmin;
+    height: 14vmin;
+    background-color: #a2c11c;
+    color: white;
+}
+.power svg {
+    width: 60%;
+    height: 60%;
 }
 
 /* Efecto de pulsación */
-.btn-square:active, .btn-small:active, .btn-power:active, .btn-wide:active {
+.btn-square:active {
     transform: scale(0.92);
     filter: brightness(0.8);
 }
@@ -119,7 +80,7 @@ html, body {
 /* Colores específicos */
 .gray {
     background-color: #e0e0e0;
-    color: #333;
+    color: #333; /* Color del icono SVG en botones grises */
 }
 
 .blue {
@@ -130,13 +91,11 @@ html, body {
 .orange {
     background-color: #ff8c69;
     color: white;
-    font-size: 4vmin; /* "OK" un poco más pequeño para que quepa bien */
+    font-size: 4vmin;
+    font-weight: bold;
 }
 
-/* Filtro para hacer los emojis de volumen monocromos */
-.btn-wide.gray {
-    filter: grayscale(100%) brightness(0.3); /* Convierte los emojis en gris oscuro */
-}
-.btn-wide.gray:active {
-    filter: grayscale(100%) brightness(0.1);
+/* Transformación para el icono de Atrás (espejo vertical) */
+.mirror-vertical {
+    transform: scaleY(-1);
 }
