@@ -7,26 +7,34 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="remote-grid">
-        <!-- Fila 1: Navegación -->
-        <button class="btn nav" data-action="Up">▲</button>
-        <button class="btn nav" data-action="Left">◀</button>
-        <button class="btn nav" data-action="Select">OK</button>
-        <button class="btn nav" data-action="Right">▶</button>
-        <button class="btn nav" data-action="Down">▼</button>
+    <!-- Barra Superior -->
+    <header class="top-bar">
+        <div class="media-controls">
+            <button class="btn-small" data-action="PlayPause">⏯</button>
+            <button class="btn-small" data-action="VolumeDown">🔉</button>
+            <button class="btn-small" data-action="VolumeUp">🔊</button>
+        </div>
+        <button class="btn-power" data-action="Power">⏻</button>
+    </header>
 
-        <!-- Fila 2: Reproducción y volumen -->
-        <button class="btn media" data-action="PlayPause">⏯</button>
-        <button class="btn media" data-action="Stop">⏹</button>
-        <button class="btn media" data-action="VolumeDown">🔉</button>
-        <button class="btn media" data-action="VolumeUp">🔊</button>
-        <button class="btn media" data-action="Mute">🔇</button>
+    <!-- Cuadrícula Principal (3x3) -->
+    <main class="remote-grid">
+        <!-- Fila 1 -->
+        <button class="btn-circle gray" data-action="Info">ℹ</button>
+        <button class="btn-circle blue" data-action="Up">▲</button>
+        <button class="btn-circle gray" data-action="ContextMenu">☰</button>
 
-        <!-- Fila 3: Navegación del sistema -->
-        <button class="btn system" data-action="Back">Atrás</button>
-        <button class="btn system" data-action="Home">Inicio</button>
-        <button class="btn system" data-action="ContextMenu">Menú</button>
-    </div>
+        <!-- Fila 2 -->
+        <button class="btn-circle blue" data-action="Left">◀</button>
+        <button class="btn-circle orange" data-action="Select">⬤</button>
+        <button class="btn-circle blue" data-action="Right">▶</button>
+
+        <!-- Fila 3 -->
+        <button class="btn-circle gray" data-action="Back">↩</button>
+        <button class="btn-circle blue" data-action="Down">▼</button>
+        <button class="btn-circle gray" data-action="Home">⌂</button>
+    </main>
+
     <script src="script.js"></script>
 </body>
 </html>

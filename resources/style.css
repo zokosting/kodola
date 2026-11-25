@@ -2,60 +2,106 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    user-select: none; /* Evita la selección de texto al pulsar repetidamente */
-    -webkit-tap-highlight-color: transparent; /* Elimina el resaltado azul al tocar en móviles/tablets */
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
 }
 
 html, body {
     width: 100vw;
     height: 100vh;
-    overflow: hidden; /* Sin scroll, como un mando físico */
-    background-color: #1a1a1a;
+    overflow: hidden;
+    background-color: #2b2b36; /* Fondo oscuro similar a la imagen 2 */
     font-family: sans-serif;
+    display: flex;
+    flex-direction: column;
 }
 
-.remote-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-    gap: 10px;
-    width: 100%;
-    height: 100%;
-    padding: 10px;
+/* --- BARRA SUPERIOR --- */
+.top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 10vh;
+    padding: 0 4vw;
+    background: linear-gradient(180deg, #1a1a22 0%, #2b2b36 100%);
+    border-bottom: 1px solid #444;
 }
 
-.btn {
-    width: 100%;
-    height: 100%;
+.media-controls {
+    display: flex;
+    gap: 15px;
+}
+
+.btn-small {
+    background-color: #444;
+    color: white;
     border: none;
-    border-radius: 12px;
-    background-color: #2c2c2c;
-    color: #e0e0e0;
-    font-size: 1.5rem; /* Tamaño de letra grande para iconos */
-    font-weight: bold;
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    font-size: 1.5rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    cursor: pointer;
-    transition: background-color 0.1s;
 }
 
-.btn:active {
-    background-color: #4a4a4a; /* Feedback visual al presionar */
+.btn-power {
+    background-color: #a2c11c; /* Verde del botón de apagado */
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 70px;
+    height: 70px;
+    font-size: 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
 }
 
-/* Colores distintos por categoría para facilitar el uso */
-.nav { background-color: #3a5a7a; }
-.media { background-color: #5a3a7a; }
-.system { background-color: #7a5a3a; }
+/* --- CUADRÍCULA PRINCIPAL --- */
+.remote-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 20px;
+    width: 100%;
+    height: 90vh;
+    padding: 5vh 5vw; /* Añade margen alrededor */
+    place-items: center; /* Centra los botones en su celda */
+}
 
-@media (max-width: 600px) {
-    .remote-grid {
-        gap: 5px;
-        padding: 5px;
-    }
-    .btn {
-        font-size: 1.2rem;
-        border-radius: 8px;
-    }
+/* --- BOTONES CIRCULARES --- */
+.btn-circle {
+    width: 22vmin; /* Tamaño proporcional a la pantalla */
+    height: 22vmin;
+    border-radius: 50%;
+    border: none;
+    font-size: 3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+    transition: transform 0.1s, background-color 0.1s;
+}
+
+.btn-circle:active, .btn-small:active, .btn-power:active {
+    transform: scale(0.92); /* Efecto de pulsación */
+    filter: brightness(0.8);
+}
+
+/* Colores específicos */
+.gray {
+    background-color: #e0e0e0;
+    color: #333;
+}
+
+.blue {
+    background-color: #6b8cff;
+    color: white;
+}
+
+.orange {
+    background-color: #ff8c69;
+    color: white;
 }
