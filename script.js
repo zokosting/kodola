@@ -11,6 +11,17 @@ function cleanLabel(text) {
 
 function getKodiImageUrl(thumb) {
     if (!thumb) return '';
+    if (thumb.startsWith('image://') || thumb.includes('pvrchannel_tv')) {
+        if (thumb.includes('%25')) {
+            try {
+                const decoded = decodeURIComponent(thumb);
+                return `${KODI_IMG_URL}${encodeURIComponent(decoded)}`;
+            } catch (e) {
+                return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
+            }
+        }
+        return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
+    }
     if (thumb.startsWith('http')) {
         return `${KODI_IMG_URL}image%3A%2F%2F${encodeURIComponent(thumb)}`;
     }
@@ -196,11 +207,7 @@ async function loadYoutube(path, title) {
         ytHistory.push({ path: path, title: title });
     }
 
-    if (ytHistory.length > 1) {
-        ytBack.classList.remove('hidden');
-    } else {
-        ytBack.classList.add('hidden');
-    }
+    if (ytHistory.length > 1) { ytBack.classList.remove('hidden'); } else { ytBack.classList.add('hidden'); }
 
     const result = await sendKodiCommand('Files.GetDirectory', {
         directory: path,
@@ -219,16 +226,11 @@ async function loadYoutube(path, title) {
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
             
             btn.onclick = () => {
-                // --- DETECCIÓN DEL BOTÓN BUSCAR ---
-                if (cleanTitle.toLowerCase().includes('buscar') || cleanTitle.toLowerCase().includes('search')) {
-                    openSearchModal();
-                    return; 
-                }
-
                 if (item.isFolder === false || item.filetype === 'file') {
                     sendKodiCommand('Player.Open', { item: { file: item.file } });
                     ytOverlay.classList.add('hidden');
                 } else {
+                    // Si es la carpeta "Buscar", Kodi abrirá el teclado en la TV al intentar cargarla
                     loadYoutube(item.file, item.label);
                 }
             };
@@ -240,42 +242,73 @@ async function loadYoutube(path, title) {
 }
 
 // =========================================
-// LÓGICA DEL MODAL DE BÚSQUEDA
+// LÓGICA DE ARCHIVOS LOCALES (PELÍCULAS)
 // =========================================
-const searchModal = document.getElementById('search-modal');
-const searchInput = document.getElementById('search-input');
+const localOverlay = document.getElementById('local-overlay');
+const localItems = document.getElementById('local-items');
+const localBack = document.getElementById('local-back');
+const localTitle = document.getElementById('local-title');
+let localHistory = [];
 
-function openSearchModal() {
-    searchModal.classList.remove('hidden');
-    searchInput.value = '';
-    // El .focus() hace que el teclado de la tablet se despliegue automáticamente
-    searchInput.focus(); 
-}
+// Ruta en formato Windows (Asegúrate de que es accesible por Kodi)
+const LOCAL_PATH = 'F:/Users/Usuario/Videos/'; 
 
-function closeSearchModal() {
-    searchModal.classList.add('hidden');
-    searchInput.blur();
-}
+document.getElementById('btn-local').addEventListener('click', () => {
+    localOverlay.classList.remove('hidden');
+    localHistory = [];
+    loadLocalFiles(LOCAL_PATH, 'Películas');
+});
 
-document.getElementById('btn-search-cancel').addEventListener('click', closeSearchModal);
+document.getElementById('close-local').addEventListener('click', () => {
+    localOverlay.classList.add('hidden');
+});
 
-// Función que envía el texto a Kodi
-function submitSearch() {
-    const query = searchInput.value.trim();
-    if (query) {
-        // Enviamos el texto a Kodi (Kodi lo escribirá en su caja de búsqueda y hará la consulta)
-        sendKodiCommand('Input.SendText', { text: query, done: true });
-        closeSearchModal();
-        // Cerramos la ventana de YouTube en la tablet para que veas cómo los resultados aparecen en la TV
-        ytOverlay.classList.add('hidden'); 
-    }
-}
-
-document.getElementById('btn-search-submit').addEventListener('click', submitSearch);
-
-// Ejecutar búsqueda si se pulsa 'Enter' en el teclado de la tablet
-searchInput.addEventListener('keypress', function (e) {
-    if (e.key === 'Enter') {
-        submitSearch();
+localBack.addEventListener('click', () => {
+    if (localHistory.length > 1) {
+        localHistory.pop();
+        const prev = localHistory.pop();
+        loadLocalFiles(prev.path, prev.title);
     }
 });
+
+async function loadLocalFiles(path, title) {
+    localTitle.innerText = cleanLabel(title);
+    localItems.innerHTML = '<span style="color:white;">Cargando...</span>';
+
+    if (localHistory.length === 0 || localHistory[localHistory.length-1].path !== path) {
+        localHistory.push({ path: path, title: title });
+    }
+
+    if (localHistory.length > 1) { localBack.classList.remove('hidden'); } else { localBack.classList.add('hidden'); }
+
+    const result = await sendKodiCommand('Files.GetDirectory', {
+        directory: path,
+        media: 'video',
+        properties: ['title', 'thumbnail']
+    }, true);
+
+    if (result && result.files) {
+        localItems.innerHTML = '';
+        result.files.forEach(item => {
+            const btn = document.createElement('button');
+            btn.className = 'channel-btn';
+            
+            let imgHtml = item.thumbnail ? `<img src="${getKodiImageUrl(item.thumbnail)}">` : '';
+            let cleanTitle = cleanLabel(item.label);
+            
+            btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
+            
+            btn.onclick = () => {
+                if (item.isFolder === true || item.filetype === 'directory') {
+                    loadLocalFiles(item.file, item.label);
+                } else {
+                    sendKodiCommand('Player.Open', { item: { file: item.file } });
+                    localOverlay.classList.add('hidden');
+                }
+            };
+            localItems.appendChild(btn);
+        });
+    } else {
+        localItems.innerHTML = '<span style="color:white;">No se encontraron archivos o la ruta no es accesible.</span>';
+    }
+}

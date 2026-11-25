@@ -66,13 +66,13 @@ html, body {
     padding: 0 10vw 4vh 10vw;
 }
 
-/* --- BOTONES DE ACCIÓN (TV y YOUTUBE) --- */
+/* --- BOTONES DE ACCIÓN (TV, YOUTUBE, PELÍCULAS) --- */
 .action-buttons {
     display: flex;
     justify-content: space-between;
     width: 100%;
     margin-bottom: 2.5vmin;
-    gap: 2.5vmin;
+    gap: 1.5vmin;
 }
 
 .btn-action {
@@ -82,21 +82,23 @@ html, body {
     color: white;
     border: none;
     border-radius: 2.5vmin;
-    font-size: 3.5vmin;
+    font-size: 2.8vmin; 
     font-weight: bold;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 1.5vmin; 
+    gap: 1vmin; 
     cursor: pointer;
     box-shadow: 0 1vmin 9vmin rgba(0,0,0,0.2);
     transition: transform 0.1s, filter 0.1s;
+    padding: 0 1vmin; 
 }
 
 .btn-action svg {
     width: 4.5vmin;
     height: 4.5vmin;
     fill: currentColor;
+    flex-shrink: 0; 
 }
 
 .btn-action:active {
@@ -193,7 +195,7 @@ html, body {
    ========================================= */
 .hidden { display: none !important; }
 
-#tv-overlay, #yt-overlay {
+#tv-overlay, #yt-overlay, #local-overlay {
     position: fixed;
     top: 0; left: 0;
     width: 100vw; height: 100vh;
@@ -216,7 +218,7 @@ html, body {
     padding-bottom: 2vh;
 }
 
-#yt-back {
+#yt-back, #local-back {
     background-color: #444;
     color: white;
     border: none;
@@ -226,7 +228,7 @@ html, body {
     cursor: pointer;
 }
 
-#close-tv, #close-yt {
+#close-tv, #close-yt, #close-local {
     background-color: #f3694c;
     color: white;
     border: none;
@@ -260,7 +262,7 @@ html, body {
     font-weight: bold;
 }
 
-/* --- LISTA DE CANALES TV (Cuadrícula) --- */
+/* --- LISTA DE CANALES TV --- */
 #tv-channels {
     flex-grow: 1;
     overflow-y: auto;
@@ -292,8 +294,8 @@ html, body {
     border-radius: 1vmin;
 }
 
-/* --- LISTA DE YOUTUBE (Vertical, uno por línea) --- */
-#yt-items {
+/* --- LISTA YOUTUBE y PELÍCULAS --- */
+#yt-items, #local-items {
     flex-grow: 1;
     overflow-y: auto;
     display: flex;
@@ -301,7 +303,7 @@ html, body {
     gap: 2vmin;
 }
 
-#yt-items .channel-btn {
+#yt-items .channel-btn, #local-items .channel-btn {
     width: 100%;
     background-color: #2b2b36;
     color: white;
@@ -316,7 +318,7 @@ html, body {
     gap: 3vmin;
 }
 
-#yt-items .channel-btn img {
+#yt-items .channel-btn img, #local-items .channel-btn img {
     width: 12vmin;
     height: 12vmin;
     object-fit: cover;
@@ -326,78 +328,4 @@ html, body {
 
 .channel-btn:active {
     background-color: #444;
-}
-
-/* =========================================
-   NUEVO MODAL DE BÚSQUEDA (YouTube)
-   ========================================= */
-#search-modal {
-    position: fixed;
-    top: 0; left: 0;
-    width: 100vw; height: 100vh;
-    background-color: rgba(0,0,0,0.8);
-    z-index: 200; /* Por encima de todo */
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-.search-box {
-    background-color: #2b2b36;
-    padding: 5vmin;
-    border-radius: 4vmin;
-    width: 80%;
-    max-width: 800px;
-    display: flex;
-    flex-direction: column;
-    gap: 3vmin;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-}
-
-.search-box h2 {
-    color: white;
-    text-align: center;
-    font-size: 6vmin;
-    margin: 0;
-}
-
-.search-box input {
-    width: 100%;
-    padding: 3vmin;
-    font-size: 5vmin;
-    border-radius: 2vmin;
-    border: 2px solid #444;
-    background-color: #1a1a22;
-    color: white;
-    outline: none;
-}
-
-.search-box input:focus {
-    border-color: #00aecf;
-}
-
-.search-buttons {
-    display: flex;
-    justify-content: space-between;
-    gap: 3vmin;
-}
-
-.search-buttons button {
-    flex: 1;
-    padding: 3vmin;
-    font-size: 4vmin;
-    border: none;
-    border-radius: 2vmin;
-    cursor: pointer;
-    font-weight: bold;
-}
-
-#btn-search-cancel {
-    background-color: #444;
-    color: white;
-}
-
-#btn-search-submit {
-    background-color: #00aecf;
-    color: white;
 }

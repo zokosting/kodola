@@ -29,21 +29,25 @@
     <!-- Contenedor Principal -->
     <main class="remote-container">
         
-        <!-- Botones de Acción (TV y YouTube) -->
+        <!-- Botones de Acción (TV, YouTube y Películas) -->
         <div class="action-buttons">
             <button id="btn-livetv" class="btn-action dark">
                 <svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg>
                 <span>TV</span>
             </button>
             <button id="btn-youtube" class="btn-action dark">
-                <span>▶ YouTube</span>
+                <svg viewBox="0 0 24 24"><path d="M10 16.5l6-4.5-6-4.5v9zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
+                <span>YouTube</span>
+            </button>
+            <button id="btn-local" class="btn-action dark">
+                <svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg>
+                <span>Películas</span>
             </button>
         </div>
 
         <!-- Bloque de Navegación (3x3) -->
         <div class="nav-grid">
             <button class="btn-square gray" data-action="Back">
-                <!-- NUEVO ICONO ATRÁS (Forma de flecha con cola curva) -->
                 <svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>
             </button>
             <button class="btn-square blue" data-action="Up">
@@ -109,16 +113,14 @@
         <div id="yt-items" class="channel-list"></div>
     </div>
 
-    <!-- NUEVO: Ventana modal para buscar en YouTube -->
-    <div id="search-modal" class="hidden">
-        <div class="search-box">
-            <h2>Buscar en YouTube</h2>
-            <input type="text" id="search-input" placeholder="Escribe aquí..." autocomplete="off">
-            <div class="search-buttons">
-                <button id="btn-search-cancel">Cancelar</button>
-                <button id="btn-search-submit">Buscar</button>
-            </div>
+    <!-- Ventana Superpuesta para Archivos Locales (Películas) -->
+    <div id="local-overlay" class="hidden">
+        <div class="overlay-header">
+            <button id="local-back" class="hidden">⬅ Atrás</button>
+            <span id="local-title">Películas</span>
+            <button id="close-local">✕</button>
         </div>
+        <div id="local-items" class="channel-list"></div>
     </div>
 
     <script src="script.js"></script>
