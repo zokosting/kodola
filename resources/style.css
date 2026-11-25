@@ -16,24 +16,38 @@ html, body {
     flex-direction: column;
 }
 
-/* --- BARRA SUPERIOR --- */
+/* --- BARRA SUPERIOR (AHORA A 3/4 DE PANTALLA) --- */
 .top-bar {
+    position: fixed; /* Fija la barra respecto a la ventana */
+    top: 25%;        /* Justo a 3/4 partes de la altura (75%) */
+    left: 0;
+    width: 100%;
+    height: 6vh;     /* Grosor de la línea */
+    background-color: #1a5b7a; /* Color azul de la referencia */
     display: flex;
-    justify-content: flex-end;
     align-items: center;
-    height: 12vh;
-    padding: 0 4vw;
-    background: linear-gradient(180deg, #1a1a22 0%, #2b2b36 100%);
-    flex-shrink: 0;
+    padding-left: 4vw;
+    transform: translateY(-50%); /* Centra el grosor de la barra exactamente en el 75% */
+    z-index: 10;
+}
+
+#media-title {
+    color: white;
+    font-size: 5vmin;
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 75%;
 }
 
 /* --- CONTENEDOR PRINCIPAL --- */
 .remote-container {
     display: flex;
     flex-direction: column;
-    justify-content: flex-end; /* Esto empuja todo el contenido hacia abajo */
+    justify-content: flex-end;
     flex-grow: 1;
-    padding: 0 4vw 4vh 4vw; /* Un pelín más de margen inferior */
+    padding: 0 4vw 4vh 4vw;
 }
 
 /* --- CUADRÍCULA DE NAVEGACIÓN --- */
@@ -42,10 +56,11 @@ html, body {
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
     column-gap: 3vmin;
-    row-gap: 3.5vmin; /* Aumentado de 1vmin a 3.5vmin para separar verticalmente */
+    row-gap: 3.5vmin; 
     place-items: center;
     width: 100%;
-    margin-bottom: 6vh; /* Separación entre los botones de navegación y los de volumen */
+    /* CAMBIO CLAVE: Igualamos el margen inferior al row-gap */
+    margin-bottom: 3.5vmin; 
 }
 
 /* --- CUADRÍCULA DE AUDIO --- */
@@ -55,7 +70,6 @@ html, body {
     column-gap: 3vmin;
     place-items: center;
     width: 100%;
-    /* Eliminamos el margin-top: auto anterior para que no se separe del bloque de arriba */
 }
 
 /* --- BOTONES CUADRADOS --- */
@@ -73,14 +87,12 @@ html, body {
     padding: 0;
 }
 
-/* Estilo para los iconos SVG */
 .btn-square svg {
     width: 55%;
     height: 55%;
     fill: currentColor;
 }
 
-/* Estilo para los iconos de texto (flechas, i, atrás) */
 .btn-square span {
     font-size: 7vmin;
     font-weight: bold;
@@ -88,13 +100,18 @@ html, body {
     display: block;
 }
 
-/* Botón de apagar */
+/* --- BOTÓN DE APAGAR (SUPERPUESTO) --- */
 .power {
-    width: 14vmin;
-    height: 14vmin;
+    position: absolute; /* Permite sacarlo de la línea para que la superponga */
+    right: 4vw;
+    top: 50%;
+    transform: translateY(-50%); /* Centrado verticalmente sobre la línea azul */
+    width: 18vmin; /* Mismo tamaño que el resto de botones */
+    height: 18vmin;
     background-color: #a2c11c;
     color: white;
 }
+
 .power svg {
     width: 60%;
     height: 60%;
@@ -105,32 +122,18 @@ html, body {
     transform: scale(0.92);
     filter: brightness(0.8);
 }
+/* Mantener la superposición al pulsar el botón de apagar */
+.power:active {
+    transform: translateY(-50%) scale(0.92);
+}
 
 /* --- COLORES --- */
-.gray {
-    background-color: #e0e0e0;
-    color: #333;
-}
+.gray { background-color: #e0e0e0; color: #333; margin-bottom: 3.5vmin; }
+.blue { background-color: #6b8cff; color: white; }
+.orange { background-color: #ff8c69; color: white; }
+.orange span { font-size: 4vmin; }
+.dark { background-color: #333; color: #e0e0e0; }
 
-.blue {
-    background-color: #6b8cff;
-    color: white;
-}
-
-.orange {
-    background-color: #ff8c69;
-    color: white;
-}
-.orange span {
-    font-size: 4vmin; /* "OK" un poco más pequeño */
-}
-
-.dark {
-    background-color: #333;
-    color: #e0e0e0;
-}
-
-/* Transformación para el icono de Atrás (espejo vertical) */
 .mirror-vertical {
     display: inline-block;
     transform: scaleY(-1);

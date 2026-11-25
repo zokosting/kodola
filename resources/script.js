@@ -22,6 +22,59 @@ async function sendKodiCommand(method, params = {}) {
     }
 }
 
+// --- NUEVA FUNCIÓN: MOSTRAR TÍTULO ---
+async function updateMediaTitle() {
+    try {
+        // 1. Preguntar a Kodi si hay algo reproduciéndose
+        const responsePlayers = await fetch(KODI_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                jsonrpc: '2.0',
+                method: 'Player.GetActivePlayers',
+                id: 2
+            })
+        });
+        const dataPlayers = await responsePlayers.json();
+
+        if (dataPlayers.result && dataPlayers.result.length > 0) {
+            const playerId = dataPlayers.result[0].playerid;
+            
+            // 2. Si hay algo, pedir el título (o nombre de la radio/canción)
+            const responseItem = await fetch(KODI_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    jsonrpc: '2.0',
+                    method: 'Player.GetItem',
+                    params: { playerid: playerId, properties: ['title', 'showtitle'] },
+                    id: 3
+                })
+            });
+            const dataItem = await responseItem.json();
+
+            if (dataItem.result && dataItem.result.item) {
+                const item = dataItem.result.item;
+                let title = item.title || item.label || "Reproduciendo";
+                if (item.showtitle) {
+                    title = item.showtitle + " - " + title;
+                }
+                document.getElementById('media-title').innerText = title;
+            }
+        } else {
+            // Si no hay nada, mostrar "Kodi" por defecto
+            document.getElementById('media-title').innerText = "Kodi";
+        }
+    } catch (error) {
+        // Si Kodi está apagado o hay error de red, no hacemos nada para no ensuciar la consola
+    }
+}
+
+// Actualizar cada 2 segundos y al cargar la página
+setInterval(updateMediaTitle, 2000);
+updateMediaTitle();
+
+// --- MANEJADOR DE BOTONES ---
 document.querySelectorAll('button').forEach(button => {
     button.addEventListener('click', () => {
         const action = button.dataset.action;
