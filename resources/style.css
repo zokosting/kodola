@@ -26,23 +26,38 @@ html, body {
     background: linear-gradient(180deg, #1a1a22 0%, #2b2b36 100%);
 }
 
-/* --- CUADRÍCULA PRINCIPAL (4x3) --- */
-.remote-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(4, 1fr);
-    gap: 2vmin;
-    width: 100%;
+/* --- CONTENEDOR PRINCIPAL --- */
+.remote-container {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between; /* Empuja el audio al fondo */
     flex-grow: 1;
     padding: 0 4vw 3vh 4vw;
+}
+
+/* --- CUADRÍCULA DE NAVEGACIÓN --- */
+.nav-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    column-gap: 3vmin;
+    row-gap: 1vmin; /* Juntamos más los botones verticalmente */
+    place-items: center;
+}
+
+/* --- CUADRÍCULA DE AUDIO --- */
+.audio-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    column-gap: 3vmin;
     place-items: center;
 }
 
 /* --- BOTONES CUADRADOS --- */
 .btn-square {
-    width: 20vmin; /* Tamaño uniforme para todos */
+    width: 20vmin;
     height: 20vmin;
-    border-radius: 3vmin; /* Esquinas redondeadas */
+    border-radius: 3vmin;
     border: none;
     display: flex;
     align-items: center;
@@ -52,14 +67,21 @@ html, body {
     cursor: pointer;
 }
 
-/* Estilo para los iconos SVG (los hace grandes y del color del texto) */
+/* Estilo para los iconos SVG */
 .btn-square svg {
     width: 55%;
     height: 55%;
     fill: currentColor;
 }
 
-/* Botón de apagar un poco más pequeño y destacado */
+/* Estilo para los iconos de texto (flechas, i, atrás) */
+.btn-square span {
+    font-size: 6vmin;
+    font-weight: bold;
+    line-height: 1;
+}
+
+/* Botón de apagar */
 .power {
     width: 14vmin;
     height: 14vmin;
@@ -77,10 +99,10 @@ html, body {
     filter: brightness(0.8);
 }
 
-/* Colores específicos */
+/* --- COLORES --- */
 .gray {
     background-color: #e0e0e0;
-    color: #333; /* Color del icono SVG en botones grises */
+    color: #333;
 }
 
 .blue {
@@ -91,11 +113,19 @@ html, body {
 .orange {
     background-color: #ff8c69;
     color: white;
-    font-size: 4vmin;
-    font-weight: bold;
+}
+.orange span {
+    font-size: 4vmin; /* "OK" un poco más pequeño */
+}
+
+/* Colores invertidos para el audio (fondo oscuro, icono claro) */
+.dark {
+    background-color: #333;
+    color: #e0e0e0;
 }
 
 /* Transformación para el icono de Atrás (espejo vertical) */
 .mirror-vertical {
+    display: inline-block; /* Necesario para aplicar transformaciones */
     transform: scaleY(-1);
 }

@@ -29,26 +29,21 @@ document.querySelectorAll('button').forEach(button => {
         let params = {};
 
         switch (action) {
-            // Navegación
             case 'Up':          method = 'Input.Up'; break;
             case 'Down':        method = 'Input.Down'; break;
             case 'Left':        method = 'Input.Left'; break;
             case 'Right':       method = 'Input.Right'; break;
-            // El botón Select actúa como OK en menús y como Play/Pause en vídeo
             case 'Select':      method = 'Input.Select'; break; 
             case 'Back':        method = 'Input.Back'; break;
             case 'Home':        method = 'Input.Home'; break;
             case 'Info':        method = 'Input.Info'; break;
             
-            // Reproducción
             case 'Stop':        method = 'Player.Stop'; params = { playerid: 1 }; break;
             
-            // Volumen
             case 'VolumeUp':    method = 'Application.SetVolume'; params = { volume: 'increment' }; break;
             case 'VolumeDown':  method = 'Application.SetVolume'; params = { volume: 'decrement' }; break;
             case 'Mute':        method = 'Application.SetMute'; params = { mute: 'toggle' }; break;
             
-            // Sistema
             case 'Power':       method = 'System.Shutdown'; break;
 
             default: console.warn('Acción no reconocida:', action); return;

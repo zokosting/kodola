@@ -10,63 +10,62 @@
     <!-- Barra Superior (Solo botón de apagar) -->
     <header class="top-bar">
         <button class="btn-square power" data-action="Power">
-            <!-- Icono de Apagar (SVG) -->
             <svg viewBox="0 0 24 24"><path d="M16.56 5.44l-1.45 1.45C16.84 8.94 18 11.05 18 13.5 18 17.09 15.09 20 11.5 20S5 17.09 5 13.5c0-2.45 1.16-4.56 2.89-6.61L6.44 5.44C4.34 7.8 3 10.5 3 13.5 3 18.19 6.81 22 11.5 22s8.5-3.81 8.5-8.5c0-3-1.34-5.7-3.44-8.06zM10.5 2h2v10h-2z"/></svg>
         </button>
     </header>
 
-    <!-- Cuadrícula Principal (4 filas x 3 columnas) -->
-    <main class="remote-grid">
-        <!-- Fila 1 -->
-        <button class="btn-square gray" data-action="Back">
-            <!-- Icono de Atrás con espejo vertical (scaleY(-1)) -->
-            <svg viewBox="0 0 24 24" class="mirror-vertical"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
-        </button>
-        <button class="btn-square blue" data-action="Up">
-            <svg viewBox="0 0 24 24"><path d="M12 4l8 8h-6v8h-4v-8H4z"/></svg>
-        </button>
-        <button class="btn-square gray" data-action="Stop">
-            <!-- Icono de Stop (SVG) -->
-            <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
-        </button>
+    <!-- Contenedor Principal -->
+    <main class="remote-container">
+        
+        <!-- Bloque de Navegación (3x3) -->
+        <div class="nav-grid">
+            <!-- Fila 1: Atrás, Arriba, Home -->
+            <button class="btn-square gray" data-action="Back">
+                <span class="mirror-vertical">↩</span>
+            </button>
+            <button class="btn-square blue" data-action="Up">
+                <span>▲</span>
+            </button>
+            <button class="btn-square gray" data-action="Home">
+                <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+            </button>
 
-        <!-- Fila 2 -->
-        <button class="btn-square blue" data-action="Left">
-            <svg viewBox="0 0 24 24"><path d="M4 12l8-8v6h8v4h-8v6z"/></svg>
-        </button>
-        <button class="btn-square orange" data-action="Select">
-            <span>OK</span>
-        </button>
-        <button class="btn-square blue" data-action="Right">
-            <svg viewBox="0 0 24 24"><path d="M20 12l-8 8v-6H4v-4h8V4z"/></svg>
-        </button>
+            <!-- Fila 2: Izquierda, OK, Derecha -->
+            <button class="btn-square blue" data-action="Left">
+                <span>◀</span>
+            </button>
+            <button class="btn-square orange" data-action="Select">
+                <span>OK</span>
+            </button>
+            <button class="btn-square blue" data-action="Right">
+                <span>▶</span>
+            </button>
 
-        <!-- Fila 3 -->
-        <button class="btn-square gray" data-action="Info">
-            <!-- Icono de Información sólido (SVG) -->
-            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-        </button>
-        <button class="btn-square blue" data-action="Down">
-            <svg viewBox="0 0 24 24"><path d="M12 20l-8-8h6V4h4v8h6z"/></svg>
-        </button>
-        <button class="btn-square gray" data-action="Home">
-            <!-- Icono de Home sólido (SVG) -->
-            <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
-        </button>
+            <!-- Fila 3: Info, Abajo, Stop -->
+            <button class="btn-square gray" data-action="Info">
+                <span>ℹ</span>
+            </button>
+            <button class="btn-square blue" data-action="Down">
+                <span>▼</span>
+            </button>
+            <button class="btn-square gray" data-action="Stop">
+                <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+            </button>
+        </div>
 
-        <!-- Fila 4 (Audio) -->
-        <button class="btn-square gray" data-action="VolumeDown">
-            <!-- Icono de Volumen Bajo sólido (SVG) -->
-            <svg viewBox="0 0 24 24"><path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/></svg>
-        </button>
-        <button class="btn-square gray" data-action="Mute">
-            <!-- Icono de Mute sólido (SVG) -->
-            <svg viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
-        </button>
-        <button class="btn-square gray" data-action="VolumeUp">
-            <!-- Icono de Volumen Alto sólido (SVG) -->
-            <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
-        </button>
+        <!-- Bloque de Audio (1x3) -->
+        <div class="audio-grid">
+            <button class="btn-square dark" data-action="VolumeDown">
+                <svg viewBox="0 0 24 24"><path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/></svg>
+            </button>
+            <button class="btn-square dark" data-action="Mute">
+                <svg viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+            </button>
+            <button class="btn-square dark" data-action="VolumeUp">
+                <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+            </button>
+        </div>
+
     </main>
 
     <script src="script.js"></script>
