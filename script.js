@@ -2,106 +2,229 @@
 const KODI_IP = '192.168.1.136';
 const KODI_PORT = '8080';
 const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
+const KODI_IMG_URL = `http://${KODI_IP}:${KODI_PORT}/image/`;
 
-async function sendKodiCommand(method, params = {}) {
+async function sendKodiCommand(method, params = {}, returnData = false) {
     try {
         const response = await fetch(KODI_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                jsonrpc: '2.0',
-                method: method,
-                params: params,
-                id: 1
-            })
+            body: JSON.stringify({ jsonrpc: '2.0', method: method, params: params, id: 1 })
         });
         const data = await response.json();
-        if (data.error) console.error('Error de Kodi:', data.error);
+        if (data.error) {
+            console.error('Error de Kodi:', data.error);
+            return null;
+        }
+        if (returnData) return data.result;
     } catch (error) {
         console.error('Error de red:', error);
     }
+    return null;
 }
 
-// --- NUEVA FUNCIÓN: MOSTRAR TÍTULO ---
+// --- FUNCIÓN: MOSTRAR TÍTULO ---
 async function updateMediaTitle() {
     try {
-        // 1. Preguntar a Kodi si hay algo reproduciéndose
         const responsePlayers = await fetch(KODI_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                jsonrpc: '2.0',
-                method: 'Player.GetActivePlayers',
-                id: 2
-            })
+            body: JSON.stringify({ jsonrpc: '2.0', method: 'Player.GetActivePlayers', id: 2 })
         });
         const dataPlayers = await responsePlayers.json();
 
         if (dataPlayers.result && dataPlayers.result.length > 0) {
             const playerId = dataPlayers.result[0].playerid;
-            
-            // 2. Si hay algo, pedir el título (o nombre de la radio/canción)
             const responseItem = await fetch(KODI_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    jsonrpc: '2.0',
-                    method: 'Player.GetItem',
-                    params: { playerid: playerId, properties: ['title', 'showtitle'] },
-                    id: 3
+                    jsonrpc: '2.0', method: 'Player.GetItem',
+                    params: { playerid: playerId, properties: ['title', 'showtitle'] }, id: 3
                 })
             });
             const dataItem = await responseItem.json();
-
             if (dataItem.result && dataItem.result.item) {
                 const item = dataItem.result.item;
                 let title = item.title || item.label || "Reproduciendo";
-                if (item.showtitle) {
-                    title = item.showtitle + " - " + title;
-                }
+                if (item.showtitle) title = item.showtitle + " - " + title;
                 document.getElementById('media-title').innerText = title;
             }
         } else {
-            // Si no hay nada, mostrar "Kodi" por defecto
             document.getElementById('media-title').innerText = "Kodi";
         }
-    } catch (error) {
-        // Si Kodi está apagado o hay error de red, no hacemos nada para no ensuciar la consola
-    }
+    } catch (error) {}
 }
-
-// Actualizar cada 2 segundos y al cargar la página
 setInterval(updateMediaTitle, 2000);
 updateMediaTitle();
 
-// --- MANEJADOR DE BOTONES ---
-document.querySelectorAll('button').forEach(button => {
+// --- MANEJADOR DE BOTONES DEL MANDO ---
+document.querySelectorAll('button[data-action]').forEach(button => {
     button.addEventListener('click', () => {
         const action = button.dataset.action;
         let method = '';
         let params = {};
-
         switch (action) {
-            case 'Up':          method = 'Input.Up'; break;
-            case 'Down':        method = 'Input.Down'; break;
-            case 'Left':        method = 'Input.Left'; break;
-            case 'Right':       method = 'Input.Right'; break;
-            case 'Select':      method = 'Input.Select'; break; 
-            case 'Back':        method = 'Input.Back'; break;
-            case 'Home':        method = 'Input.Home'; break;
-            case 'Info':        method = 'Input.Info'; break;
-            
-            case 'Stop':        method = 'Player.Stop'; params = { playerid: 1 }; break;
-            
-            case 'VolumeUp':    method = 'Application.SetVolume'; params = { volume: 'increment' }; break;
-            case 'VolumeDown':  method = 'Application.SetVolume'; params = { volume: 'decrement' }; break;
-            case 'Mute':        method = 'Application.SetMute'; params = { mute: 'toggle' }; break;
-            
-            case 'Power':       method = 'System.Shutdown'; break;
-
-            default: console.warn('Acción no reconocida:', action); return;
+            case 'Up': method = 'Input.Up'; break;
+            case 'Down': method = 'Input.Down'; break;
+            case 'Left': method = 'Input.Left'; break;
+            case 'Right': method = 'Input.Right'; break;
+            case 'Select': method = 'Input.Select'; break; 
+            case 'Back': method = 'Input.Back'; break;
+            case 'Home': method = 'Input.Home'; break;
+            case 'Info': method = 'Input.Info'; break;
+            case 'Stop': method = 'Player.Stop'; params = { playerid: 1 }; break;
+            case 'VolumeUp': method = 'Application.SetVolume'; params = { volume: 'increment' }; break;
+            case 'VolumeDown': method = 'Application.SetVolume'; params = { volume: 'decrement' }; break;
+            case 'Mute': method = 'Application.SetMute'; params = { mute: 'toggle' }; break;
+            case 'Power': method = 'System.Shutdown'; break;
+            default: return;
         }
-        
         sendKodiCommand(method, params);
     });
 });
+
+// =========================================
+// LÓGICA DE LIVE TV (IPTV)
+// =========================================
+const tvOverlay = document.getElementById('tv-overlay');
+const tvGroups = document.getElementById('tv-groups');
+const tvChannels = document.getElementById('tv-channels');
+
+document.getElementById('btn-livetv').addEventListener('click', () => {
+    tvOverlay.classList.remove('hidden');
+    loadChannelGroups();
+});
+
+document.getElementById('close-tv').addEventListener('click', () => {
+    tvOverlay.classList.add('hidden');
+});
+
+async function loadChannelGroups() {
+    tvGroups.innerHTML = '<span style="color:white;">Cargando grupos...</span>';
+    tvChannels.innerHTML = '';
+    const groups = await sendKodiCommand('PVR.GetChannelGroups', { channeltype: 'tv' }, true);
+    
+    if (groups && groups.channelgroups) {
+        tvGroups.innerHTML = '';
+        groups.channelgroups.forEach(group => {
+            const btn = document.createElement('button');
+            btn.className = 'group-btn';
+            btn.innerText = group.label;
+            btn.onclick = () => {
+                document.querySelectorAll('.group-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                loadChannels(group.channelgroupid);
+            };
+            tvGroups.appendChild(btn);
+        });
+        if (groups.channelgroups.length > 0) tvGroups.firstChild.click();
+    } else {
+        tvGroups.innerHTML = '<span style="color:white;">No hay grupos IPTV configurados.</span>';
+    }
+}
+
+async function loadChannels(groupId) {
+    tvChannels.innerHTML = '<span style="color:white;">Cargando canales...</span>';
+    const channels = await sendKodiCommand('PVR.GetChannels', { channelgroupid: groupId, properties: ['thumbnail'] }, true);
+    
+    if (channels && channels.channels) {
+        tvChannels.innerHTML = '';
+        channels.channels.forEach(channel => {
+            const btn = document.createElement('button');
+            btn.className = 'channel-btn';
+            let imgHtml = channel.thumbnail ? `<img src="${KODI_IMG_URL}${encodeURIComponent(channel.thumbnail)}">` : '';
+            btn.innerHTML = `${imgHtml} <span>${channel.label}</span>`;
+            btn.onclick = () => {
+                sendKodiCommand('Player.Open', { item: { channelid: channel.channelid } });
+                tvOverlay.classList.add('hidden');
+            };
+            tvChannels.appendChild(btn);
+        });
+    } else {
+        tvChannels.innerHTML = '<span style="color:white;">No se encontraron canales.</span>';
+    }
+}
+
+// =========================================
+// LÓGICA DE YOUTUBE
+// =========================================
+const ytOverlay = document.getElementById('yt-overlay');
+const ytItems = document.getElementById('yt-items');
+const ytBack = document.getElementById('yt-back');
+const ytTitle = document.getElementById('yt-title');
+let ytHistory = [];
+
+document.getElementById('btn-youtube').addEventListener('click', () => {
+    ytOverlay.classList.remove('hidden');
+    ytHistory = [];
+    loadYoutube('plugin://plugin.video.youtube/', 'YouTube');
+});
+
+document.getElementById('close-yt').addEventListener('click', () => {
+    ytOverlay.classList.add('hidden');
+});
+
+ytBack.addEventListener('click', () => {
+    if (ytHistory.length > 1) {
+        ytHistory.pop(); // Elimina la carpeta actual
+        const prev = ytHistory.pop(); // Obtiene la anterior
+        loadYoutube(prev.path, prev.title);
+    }
+});
+
+async function loadYoutube(path, title) {
+    ytTitle.innerText = title;
+    ytItems.innerHTML = '<span style="color:white;">Cargando...</span>';
+
+    // Guardar en el historial si no estamos volviendo atrás
+    if (ytHistory.length === 0 || ytHistory[ytHistory.length-1].path !== path) {
+        ytHistory.push({ path: path, title: title });
+    }
+
+    // Mostrar u ocultar el botón "Atrás"
+    if (ytHistory.length > 1) {
+        ytBack.classList.remove('hidden');
+    } else {
+        ytBack.classList.add('hidden');
+    }
+
+    // Pedir a Kodi el contenido de esta carpeta virtual
+    const result = await sendKodiCommand('Files.GetDirectory', {
+        directory: path,
+        media: 'video',
+        properties: ['title', 'thumbnail']
+    }, true);
+
+    if (result && result.files) {
+        ytItems.innerHTML = '';
+        result.files.forEach(item => {
+            const btn = document.createElement('button');
+            btn.className = 'channel-btn';
+            
+            // Thumbnail (miniatura)
+            let imgHtml = '';
+            if (item.thumbnail) {
+                // Kodi añade "image://" a veces, usamos la URL directa si es posible
+                imgHtml = `<img src="${KODI_IMG_URL}${encodeURIComponent(item.thumbnail)}">`;
+            }
+
+            btn.innerHTML = `${imgHtml} <span>${item.label}</span>`;
+            
+            btn.onclick = () => {
+                // Si el item es un vídeo (no es carpeta), lo reproducimos
+                if (item.file && (item.file.endsWith('.mp4') || item.file.endsWith('.m3u8') || item.file.includes('.strm'))) {
+                    sendKodiCommand('Player.Open', { item: { file: item.file } });
+                    ytOverlay.classList.add('hidden'); // Cerrar menú al reproducir
+                } 
+                // Si es una carpeta o un menú del plugin, navegamos hacia dentro
+                else if (item.file) {
+                    loadYoutube(item.file, item.label);
+                }
+            };
+            ytItems.appendChild(btn);
+        });
+    } else {
+        ytItems.innerHTML = '<span style="color:white;">No hay resultados o error al cargar.</span>';
+    }
+}
