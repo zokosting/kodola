@@ -10,6 +10,17 @@ function cleanLabel(text) {
     return text.replace(/\[.*?\]/g, '').trim();
 }
 
+// Función para construir correctamente las URLs de las imágenes (arregla JPG/PNG externos)
+function getKodiImageUrl(thumb) {
+    if (!thumb) return '';
+    // Si es una URL externa (http...), Kodi necesita que le añadamos 'image://' delante
+    if (thumb.startsWith('http')) {
+        return `${KODI_IMG_URL}image%3A%2F%2F${encodeURIComponent(thumb)}`;
+    }
+    // Si ya viene con el formato de Kodi, solo la codificamos
+    return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
+}
+
 async function sendKodiCommand(method, params = {}, returnData = false) {
     try {
         const response = await fetch(KODI_URL, {
@@ -116,7 +127,7 @@ async function loadChannelGroups() {
         groups.channelgroups.forEach(group => {
             const btn = document.createElement('button');
             btn.className = 'group-btn';
-            btn.innerText = cleanLabel(group.label); // Limpiamos etiquetas
+            btn.innerText = cleanLabel(group.label);
             btn.onclick = () => {
                 document.querySelectorAll('.group-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
@@ -139,8 +150,10 @@ async function loadChannels(groupId) {
         channels.channels.forEach(channel => {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
-            let imgHtml = channel.thumbnail ? `<img src="${KODI_IMG_URL}${encodeURIComponent(channel.thumbnail)}">` : '';
-            // Limpiamos etiquetas del nombre del canal
+            
+            // USAMOS LA NUEVA FUNCIÓN PARA ARREGLAR LAS IMÁGENES JPG EXTERNAS
+            let imgHtml = channel.thumbnail ? `<img src="${getKodiImageUrl(channel.thumbnail)}">` : '';
+            
             btn.innerHTML = `${imgHtml} <span>${cleanLabel(channel.label)}</span>`; 
             btn.onclick = () => {
                 sendKodiCommand('Player.Open', { item: { channelid: channel.channelid } });
@@ -181,7 +194,7 @@ ytBack.addEventListener('click', () => {
 });
 
 async function loadYoutube(path, title) {
-    ytTitle.innerText = cleanLabel(title); // Limpiamos el título de la cabecera
+    ytTitle.innerText = cleanLabel(title);
     ytItems.innerHTML = '<span style="color:white;">Cargando...</span>';
 
     if (ytHistory.length === 0 || ytHistory[ytHistory.length-1].path !== path) {
@@ -206,21 +219,29 @@ async function loadYoutube(path, title) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             
-            let imgHtml = '';
-            if (item.thumbnail) {
-                imgHtml = `<img src="${KODI_IMG_URL}${encodeURIComponent(item.thumbnail)}">`;
-            }
-
-            // Limpiamos etiquetas del título del vídeo/opción de YouTube
+            let imgHtml = item.thumbnail ? `<img src="${getKodiImageUrl(item.thumbnail)}">` : '';
             let cleanTitle = cleanLabel(item.label);
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
             
             btn.onclick = () => {
-                if (item.file && (item.file.endsWith('.mp4') || item.file.endsWith('.m3u8') || item.file.includes('.strm'))) {
+                // COMPROBAMOS SI ES LA OPCIÓN DE BUSCAR (Para abrir teclado tablet)
+                if (cleanTitle.toLowerCase().includes('buscar') || cleanTitle.toLowerCase().includes('search')) {
+                    let query = prompt("Buscar en YouTube:");
+                    if (query) {
+                        // Enviamos el texto directamente a Kodi
+                        sendKodiCommand('Input.SendText', { text: query, done: true });
+                    }
+                    return; // Evitamos que intente navegar a la carpeta de búsqueda
+                }
+
+                // REPRODUCCIÓN DE YOUTUBE ARREGLADA
+                // Usamos 'isFolder' que es la propiedad fiable de Kodi, en lugar de mirar la extensión
+                if (item.isFolder === false || item.filetype === 'file') {
                     sendKodiCommand('Player.Open', { item: { file: item.file } });
                     ytOverlay.classList.add('hidden');
                 } 
-                else if (item.file) {
+                // Si es una carpeta, navegamos hacia dentro
+                else {
                     loadYoutube(item.file, item.label);
                 }
             };
