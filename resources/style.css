@@ -10,7 +10,7 @@ html, body {
     width: 100vw;
     height: 100vh;
     overflow: hidden;
-    background-color: #2b2b36; /* Fondo oscuro similar a la imagen 2 */
+    background-color: #2b2b36;
     font-family: sans-serif;
     display: flex;
     flex-direction: column;
@@ -36,22 +36,22 @@ html, body {
     background-color: #444;
     color: white;
     border: none;
-    border-radius: 50%;
-    width: 50px;
-    height: 50px;
-    font-size: 1.5rem;
+    border-radius: 12px; /* Cuadrado redondeado */
+    width: 60px;
+    height: 60px;
+    font-size: 2rem; /* Icono más grande */
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
 .btn-power {
-    background-color: #a2c11c; /* Verde del botón de apagado */
+    background-color: #a2c11c;
     color: white;
     border: none;
-    border-radius: 50%;
+    border-radius: 12px; /* Cuadrado redondeado */
     width: 70px;
-    height: 70px;
+    height: 60px;
     font-size: 2.5rem;
     display: flex;
     align-items: center;
@@ -64,29 +64,55 @@ html, body {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
-    gap: 20px;
+    gap: 15px; /* Espaciado entre botones */
     width: 100%;
-    height: 90vh;
-    padding: 5vh 5vw; /* Añade margen alrededor */
-    place-items: center; /* Centra los botones en su celda */
+    flex-grow: 1; /* Ocupa el espacio restante */
+    padding: 3vh 4vw;
+    place-items: center;
 }
 
-/* --- BOTONES CIRCULARES --- */
-.btn-circle {
-    width: 22vmin; /* Tamaño proporcional a la pantalla */
+/* --- BOTONES CUADRADOS --- */
+.btn-square {
+    width: 22vmin;
     height: 22vmin;
-    border-radius: 50%;
+    border-radius: 15px; /* Esquinas redondeadas pero forma cuadrada */
     border: none;
-    font-size: 3rem;
+    font-size: 5.5vmin; /* Iconos mucho más grandes */
+    font-weight: bold;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 6px 12px rgba(0,0,0,0.2);
-    transition: transform 0.1s, background-color 0.1s;
+    transition: transform 0.1s, filter 0.1s;
 }
 
-.btn-circle:active, .btn-small:active, .btn-power:active {
-    transform: scale(0.92); /* Efecto de pulsación */
+/* --- BARRA INFERIOR (VOLUMEN) --- */
+.bottom-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 15vh;
+    gap: 20px;
+    padding: 0 4vw 3vh 4vw;
+}
+
+.btn-wide {
+    flex: 1;
+    max-width: 200px;
+    height: 80px;
+    border-radius: 15px;
+    border: none;
+    font-size: 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+    transition: transform 0.1s, filter 0.1s;
+}
+
+/* Efecto de pulsación */
+.btn-square:active, .btn-small:active, .btn-power:active, .btn-wide:active {
+    transform: scale(0.92);
     filter: brightness(0.8);
 }
 
@@ -104,4 +130,13 @@ html, body {
 .orange {
     background-color: #ff8c69;
     color: white;
+    font-size: 4vmin; /* "OK" un poco más pequeño para que quepa bien */
+}
+
+/* Filtro para hacer los emojis de volumen monocromos */
+.btn-wide.gray {
+    filter: grayscale(100%) brightness(0.3); /* Convierte los emojis en gris oscuro */
+}
+.btn-wide.gray:active {
+    filter: grayscale(100%) brightness(0.1);
 }

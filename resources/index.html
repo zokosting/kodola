@@ -11,8 +11,6 @@
     <header class="top-bar">
         <div class="media-controls">
             <button class="btn-small" data-action="PlayPause">⏯</button>
-            <button class="btn-small" data-action="VolumeDown">🔉</button>
-            <button class="btn-small" data-action="VolumeUp">🔊</button>
         </div>
         <button class="btn-power" data-action="Power">⏻</button>
     </header>
@@ -20,20 +18,27 @@
     <!-- Cuadrícula Principal (3x3) -->
     <main class="remote-grid">
         <!-- Fila 1 -->
-        <button class="btn-circle gray" data-action="Info">ℹ</button>
-        <button class="btn-circle blue" data-action="Up">▲</button>
-        <button class="btn-circle gray" data-action="ContextMenu">☰</button>
+        <button class="btn-square gray" data-action="Back">↩</button>
+        <button class="btn-square blue" data-action="Up">▲</button>
+        <button class="btn-square gray" data-action="Stop">⏹</button>
 
         <!-- Fila 2 -->
-        <button class="btn-circle blue" data-action="Left">◀</button>
-        <button class="btn-circle orange" data-action="Select">⬤</button>
-        <button class="btn-circle blue" data-action="Right">▶</button>
+        <button class="btn-square blue" data-action="Left">◀</button>
+        <button class="btn-square orange" data-action="Select">OK</button>
+        <button class="btn-square blue" data-action="Right">▶</button>
 
         <!-- Fila 3 -->
-        <button class="btn-circle gray" data-action="Back">↩</button>
-        <button class="btn-circle blue" data-action="Down">▼</button>
-        <button class="btn-circle gray" data-action="Home">⌂</button>
+        <button class="btn-square gray" data-action="Info">ℹ</button>
+        <button class="btn-square blue" data-action="Down">▼</button>
+        <button class="btn-square gray" data-action="Home">⌂</button>
     </main>
+
+    <!-- Fila Inferior: Volumen -->
+    <footer class="bottom-bar">
+        <button class="btn-wide gray" data-action="VolumeDown">🔉</button>
+        <button class="btn-wide gray" data-action="Mute">🔇</button>
+        <button class="btn-wide gray" data-action="VolumeUp">🔊</button>
+    </footer>
 
     <script src="script.js"></script>
 </body>
