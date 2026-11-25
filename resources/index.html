@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Mi Mando Kodi</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="remote-grid">
+        <!-- Fila 1: Navegación -->
+        <button class="btn nav" data-action="Up">▲</button>
+        <button class="btn nav" data-action="Left">◀</button>
+        <button class="btn nav" data-action="Select">OK</button>
+        <button class="btn nav" data-action="Right">▶</button>
+        <button class="btn nav" data-action="Down">▼</button>
+
+        <!-- Fila 2: Reproducción y volumen -->
+        <button class="btn media" data-action="PlayPause">⏯</button>
+        <button class="btn media" data-action="Stop">⏹</button>
+        <button class="btn media" data-action="VolumeDown">🔉</button>
+        <button class="btn media" data-action="VolumeUp">🔊</button>
+        <button class="btn media" data-action="Mute">🔇</button>
+
+        <!-- Fila 3: Navegación del sistema -->
+        <button class="btn system" data-action="Back">Atrás</button>
+        <button class="btn system" data-action="Home">Inicio</button>
+        <button class="btn system" data-action="ContextMenu">Menú</button>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>

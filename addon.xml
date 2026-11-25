@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon id="webinterface.kodola"
+       name="Mando a distancia"
+       version="1.0.0"
+       provider-name="EREBOR">
+    <requires>
+        <import addon="xbmc.webinterface" version="1.0.0"/>
+    </requires>
+    <extension point="xbmc.webinterface" library="resources/index.html"/>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="es_ES">Un mando a distancia web simple y a pantalla completa.</summary>
+        <description lang="es_ES">Interfaz táctil para controlar Kodi desde una tableta.</description>
+        <platform>all</platform>
+    </extension>
+</addon>
