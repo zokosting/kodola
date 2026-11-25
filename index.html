@@ -29,10 +29,11 @@
     <!-- Contenedor Principal -->
     <main class="remote-container">
         
-        <!-- NUEVO: Contenedor para los botones TV y YouTube -->
+        <!-- Botones de Acción (TV y YouTube) -->
         <div class="action-buttons">
             <button id="btn-livetv" class="btn-action dark">
-                <span>📺 TV</span>
+                <svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg>
+                <span>TV</span>
             </button>
             <button id="btn-youtube" class="btn-action dark">
                 <span>▶ YouTube</span>
@@ -42,7 +43,8 @@
         <!-- Bloque de Navegación (3x3) -->
         <div class="nav-grid">
             <button class="btn-square gray" data-action="Back">
-                <span class="mirror-vertical">↩</span>
+                <!-- Icono Atrás en SVG con efecto espejo vertical -->
+                <svg viewBox="0 0 24 24" class="mirror-vertical"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>
             </button>
             <button class="btn-square blue" data-action="Up">
                 <span>▲</span>
@@ -94,7 +96,7 @@
             <button id="close-tv">✕</button>
         </div>
         <div id="tv-groups" class="group-tabs"></div>
-        <div id="tv-channels" class="channel-list"></div>
+        <div id="tv-channels" class="channel-grid"></div>
     </div>
 
     <!-- Ventana Superpuesta para YouTube -->

@@ -4,6 +4,12 @@ const KODI_PORT = '8080';
 const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
 const KODI_IMG_URL = `http://${KODI_IP}:${KODI_PORT}/image/`;
 
+// Función para limpiar etiquetas BBCode de Kodi (ej: [B]Texto[/B])
+function cleanLabel(text) {
+    if (!text) return '';
+    return text.replace(/\[.*?\]/g, '').trim();
+}
+
 async function sendKodiCommand(method, params = {}, returnData = false) {
     try {
         const response = await fetch(KODI_URL, {
@@ -48,7 +54,7 @@ async function updateMediaTitle() {
                 const item = dataItem.result.item;
                 let title = item.title || item.label || "Reproduciendo";
                 if (item.showtitle) title = item.showtitle + " - " + title;
-                document.getElementById('media-title').innerText = title;
+                document.getElementById('media-title').innerText = cleanLabel(title);
             }
         } else {
             document.getElementById('media-title').innerText = "Kodi";
@@ -110,7 +116,7 @@ async function loadChannelGroups() {
         groups.channelgroups.forEach(group => {
             const btn = document.createElement('button');
             btn.className = 'group-btn';
-            btn.innerText = group.label;
+            btn.innerText = cleanLabel(group.label); // Limpiamos etiquetas
             btn.onclick = () => {
                 document.querySelectorAll('.group-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
@@ -134,7 +140,8 @@ async function loadChannels(groupId) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             let imgHtml = channel.thumbnail ? `<img src="${KODI_IMG_URL}${encodeURIComponent(channel.thumbnail)}">` : '';
-            btn.innerHTML = `${imgHtml} <span>${channel.label}</span>`;
+            // Limpiamos etiquetas del nombre del canal
+            btn.innerHTML = `${imgHtml} <span>${cleanLabel(channel.label)}</span>`; 
             btn.onclick = () => {
                 sendKodiCommand('Player.Open', { item: { channelid: channel.channelid } });
                 tvOverlay.classList.add('hidden');
@@ -167,29 +174,26 @@ document.getElementById('close-yt').addEventListener('click', () => {
 
 ytBack.addEventListener('click', () => {
     if (ytHistory.length > 1) {
-        ytHistory.pop(); // Elimina la carpeta actual
-        const prev = ytHistory.pop(); // Obtiene la anterior
+        ytHistory.pop();
+        const prev = ytHistory.pop();
         loadYoutube(prev.path, prev.title);
     }
 });
 
 async function loadYoutube(path, title) {
-    ytTitle.innerText = title;
+    ytTitle.innerText = cleanLabel(title); // Limpiamos el título de la cabecera
     ytItems.innerHTML = '<span style="color:white;">Cargando...</span>';
 
-    // Guardar en el historial si no estamos volviendo atrás
     if (ytHistory.length === 0 || ytHistory[ytHistory.length-1].path !== path) {
         ytHistory.push({ path: path, title: title });
     }
 
-    // Mostrar u ocultar el botón "Atrás"
     if (ytHistory.length > 1) {
         ytBack.classList.remove('hidden');
     } else {
         ytBack.classList.add('hidden');
     }
 
-    // Pedir a Kodi el contenido de esta carpeta virtual
     const result = await sendKodiCommand('Files.GetDirectory', {
         directory: path,
         media: 'video',
@@ -202,22 +206,20 @@ async function loadYoutube(path, title) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             
-            // Thumbnail (miniatura)
             let imgHtml = '';
             if (item.thumbnail) {
-                // Kodi añade "image://" a veces, usamos la URL directa si es posible
                 imgHtml = `<img src="${KODI_IMG_URL}${encodeURIComponent(item.thumbnail)}">`;
             }
 
-            btn.innerHTML = `${imgHtml} <span>${item.label}</span>`;
+            // Limpiamos etiquetas del título del vídeo/opción de YouTube
+            let cleanTitle = cleanLabel(item.label);
+            btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
             
             btn.onclick = () => {
-                // Si el item es un vídeo (no es carpeta), lo reproducimos
                 if (item.file && (item.file.endsWith('.mp4') || item.file.endsWith('.m3u8') || item.file.includes('.strm'))) {
                     sendKodiCommand('Player.Open', { item: { file: item.file } });
-                    ytOverlay.classList.add('hidden'); // Cerrar menú al reproducir
+                    ytOverlay.classList.add('hidden');
                 } 
-                // Si es una carpeta o un menú del plugin, navegamos hacia dentro
                 else if (item.file) {
                     loadYoutube(item.file, item.label);
                 }
