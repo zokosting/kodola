@@ -4,20 +4,16 @@ const KODI_PORT = '8080';
 const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
 const KODI_IMG_URL = `http://${KODI_IP}:${KODI_PORT}/image/`;
 
-// Función para limpiar etiquetas BBCode de Kodi (ej: [B]Texto[/B])
 function cleanLabel(text) {
     if (!text) return '';
     return text.replace(/\[.*?\]/g, '').trim();
 }
 
-// Función para construir correctamente las URLs de las imágenes (arregla JPG/PNG externos)
 function getKodiImageUrl(thumb) {
     if (!thumb) return '';
-    // Si es una URL externa (http...), Kodi necesita que le añadamos 'image://' delante
     if (thumb.startsWith('http')) {
         return `${KODI_IMG_URL}image%3A%2F%2F${encodeURIComponent(thumb)}`;
     }
-    // Si ya viene con el formato de Kodi, solo la codificamos
     return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
 }
 
@@ -151,7 +147,6 @@ async function loadChannels(groupId) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             
-            // USAMOS LA NUEVA FUNCIÓN PARA ARREGLAR LAS IMÁGENES JPG EXTERNAS
             let imgHtml = channel.thumbnail ? `<img src="${getKodiImageUrl(channel.thumbnail)}">` : '';
             
             btn.innerHTML = `${imgHtml} <span>${cleanLabel(channel.label)}</span>`; 
@@ -224,24 +219,16 @@ async function loadYoutube(path, title) {
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
             
             btn.onclick = () => {
-                // COMPROBAMOS SI ES LA OPCIÓN DE BUSCAR (Para abrir teclado tablet)
+                // --- DETECCIÓN DEL BOTÓN BUSCAR ---
                 if (cleanTitle.toLowerCase().includes('buscar') || cleanTitle.toLowerCase().includes('search')) {
-                    let query = prompt("Buscar en YouTube:");
-                    if (query) {
-                        // Enviamos el texto directamente a Kodi
-                        sendKodiCommand('Input.SendText', { text: query, done: true });
-                    }
-                    return; // Evitamos que intente navegar a la carpeta de búsqueda
+                    openSearchModal();
+                    return; 
                 }
 
-                // REPRODUCCIÓN DE YOUTUBE ARREGLADA
-                // Usamos 'isFolder' que es la propiedad fiable de Kodi, en lugar de mirar la extensión
                 if (item.isFolder === false || item.filetype === 'file') {
                     sendKodiCommand('Player.Open', { item: { file: item.file } });
                     ytOverlay.classList.add('hidden');
-                } 
-                // Si es una carpeta, navegamos hacia dentro
-                else {
+                } else {
                     loadYoutube(item.file, item.label);
                 }
             };
@@ -251,3 +238,44 @@ async function loadYoutube(path, title) {
         ytItems.innerHTML = '<span style="color:white;">No hay resultados o error al cargar.</span>';
     }
 }
+
+// =========================================
+// LÓGICA DEL MODAL DE BÚSQUEDA
+// =========================================
+const searchModal = document.getElementById('search-modal');
+const searchInput = document.getElementById('search-input');
+
+function openSearchModal() {
+    searchModal.classList.remove('hidden');
+    searchInput.value = '';
+    // El .focus() hace que el teclado de la tablet se despliegue automáticamente
+    searchInput.focus(); 
+}
+
+function closeSearchModal() {
+    searchModal.classList.add('hidden');
+    searchInput.blur();
+}
+
+document.getElementById('btn-search-cancel').addEventListener('click', closeSearchModal);
+
+// Función que envía el texto a Kodi
+function submitSearch() {
+    const query = searchInput.value.trim();
+    if (query) {
+        // Enviamos el texto a Kodi (Kodi lo escribirá en su caja de búsqueda y hará la consulta)
+        sendKodiCommand('Input.SendText', { text: query, done: true });
+        closeSearchModal();
+        // Cerramos la ventana de YouTube en la tablet para que veas cómo los resultados aparecen en la TV
+        ytOverlay.classList.add('hidden'); 
+    }
+}
+
+document.getElementById('btn-search-submit').addEventListener('click', submitSearch);
+
+// Ejecutar búsqueda si se pulsa 'Enter' en el teclado de la tablet
+searchInput.addEventListener('keypress', function (e) {
+    if (e.key === 'Enter') {
+        submitSearch();
+    }
+});

@@ -43,8 +43,8 @@
         <!-- Bloque de Navegación (3x3) -->
         <div class="nav-grid">
             <button class="btn-square gray" data-action="Back">
-                <!-- Icono Atrás en SVG con efecto espejo vertical -->
-                <svg viewBox="0 0 24 24" class="mirror-vertical"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>
+                <!-- NUEVO ICONO ATRÁS (Forma de flecha con cola curva) -->
+                <svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>
             </button>
             <button class="btn-square blue" data-action="Up">
                 <span>▲</span>
@@ -107,6 +107,18 @@
             <button id="close-yt">✕</button>
         </div>
         <div id="yt-items" class="channel-list"></div>
+    </div>
+
+    <!-- NUEVO: Ventana modal para buscar en YouTube -->
+    <div id="search-modal" class="hidden">
+        <div class="search-box">
+            <h2>Buscar en YouTube</h2>
+            <input type="text" id="search-input" placeholder="Escribe aquí..." autocomplete="off">
+            <div class="search-buttons">
+                <button id="btn-search-cancel">Cancelar</button>
+                <button id="btn-search-submit">Buscar</button>
+            </div>
+        </div>
     </div>
 
     <script src="script.js"></script>
