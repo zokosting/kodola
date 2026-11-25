@@ -16,29 +16,50 @@ html, body {
     flex-direction: column;
 }
 
-/* --- BARRA SUPERIOR (AHORA A 3/4 DE PANTALLA) --- */
+/* --- BARRA SUPERIOR --- */
 .top-bar {
-    position: fixed; /* Fija la barra respecto a la ventana */
-    top: 25%;        /* Justo a 3/4 partes de la altura (75%) */
+    position: fixed; 
+    top: 0;        
     left: 0;
     width: 100%;
-    height: 6vh;     /* Grosor de la línea */
-    background-color: #1a5b7a; /* Color azul de la referencia */
+    height: 25%;
+    background-color: #55c7c2; /* NUEVO COLOR DE FONDO */
+    display: flex;
+    align-items: flex-end;
+    padding-left: 4vw;
+    padding-bottom: 2vh;   
+    z-index: 10;
+    /* NUEVA SOMBRA INFERIOR */
+    box-shadow: 0 1vmin 2vmin rgba(0,0,0,0.5); 
+}
+
+/* Contenedor del título para alinear icono y texto */
+.title-wrapper {
     display: flex;
     align-items: center;
-    padding-left: 4vw;
-    transform: translateY(-50%); /* Centra el grosor de la barra exactamente en el 75% */
-    z-index: 10;
+    gap: 2vmin; /* Espacio entre el icono y el texto */
+    max-width: 75%;
+}
+
+/* Icono de Kodi */
+.kodi-icon {
+    width: 7vmin; /* Un poco más grande para que se aprecie bien el trazo */
+    height: 7vmin;
+    fill: none; /* Quitamos el relleno */
+    stroke: white; /* Color de la línea */
+    stroke-width: 6px; /* Grosor del trazo */
+    flex-shrink: 0;
+    margin-right: 1.5vmin; /* Un pequeño espacio extra antes del texto */
 }
 
 #media-title {
     color: white;
     font-size: 5vmin;
-    font-weight: bold;
+    /* font-weight: bold; ELIMINADO */
+    font-weight: normal;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 75%;
 }
 
 /* --- CONTENEDOR PRINCIPAL --- */
@@ -59,7 +80,6 @@ html, body {
     row-gap: 3.5vmin; 
     place-items: center;
     width: 100%;
-    /* CAMBIO CLAVE: Igualamos el margen inferior al row-gap */
     margin-bottom: 3.5vmin; 
 }
 
@@ -100,21 +120,22 @@ html, body {
     display: block;
 }
 
-/* --- BOTÓN DE APAGAR (SUPERPUESTO) --- */
+/* --- BOTÓN DE APAGAR --- */
 .power {
-    position: absolute; /* Permite sacarlo de la línea para que la superponga */
+    position: absolute; 
     right: 4vw;
-    top: 50%;
-    transform: translateY(-50%); /* Centrado verticalmente sobre la línea azul */
-    width: 18vmin; /* Mismo tamaño que el resto de botones */
-    height: 18vmin;
+    bottom: 0;       
+    transform: translateY(50%); 
+    width: 18vmin; /* Aseguramos mismo tamaño */
+    height: 18vmin; 
     background-color: #a2c11c;
     color: white;
+    border-radius: 3vmin; /* Aseguramos mismo redondeo */
 }
 
 .power svg {
-    width: 60%;
-    height: 60%;
+    width: 55%; /* Ajustado al 55% como el resto para que no parezca más grande */
+    height: 55%;
 }
 
 /* Efecto de pulsación */
@@ -122,17 +143,39 @@ html, body {
     transform: scale(0.92);
     filter: brightness(0.8);
 }
-/* Mantener la superposición al pulsar el botón de apagar */
+
 .power:active {
-    transform: translateY(-50%) scale(0.92);
+    transform: translateY(50%) scale(0.92);
+    filter: brightness(0.8);
 }
 
 /* --- COLORES --- */
-.gray { background-color: #e0e0e0; color: #333; margin-bottom: 3.5vmin; }
-.blue { background-color: #6b8cff; color: white; }
-.orange { background-color: #ff8c69; color: white; }
-.orange span { font-size: 4vmin; }
-.dark { background-color: #333; color: #e0e0e0; }
+.gray { 
+    background-color: #e0e0e0; 
+    color: #333; 
+    margin-bottom: 3.5vmin; 
+}
+
+.blue { 
+    background-color: #00aecf; 
+    color: white; 
+    margin-bottom: 3.5vmin; 
+}
+
+.orange { 
+    background-color: #f3694c; 
+    color: white; 
+    margin-bottom: 3.5vmin; 
+}
+
+.orange span { 
+    font-size: 4vmin; 
+}
+
+.dark { 
+    background-color: #333; 
+    color: #e0e0e0; 
+}
 
 .mirror-vertical {
     display: inline-block;
