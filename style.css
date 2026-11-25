@@ -35,24 +35,22 @@ html, body {
 .title-wrapper {
     display: flex;
     align-items: center;
-    gap: 2vmin; /* Espacio entre el icono y el texto */
+    gap: 2vmin;
     max-width: 75%;
 }
 
-/* Icono de Kodi */
 .kodi-icon {
-    width: 7vmin; /* Un poco más grande para que se aprecie bien el trazo */
+    width: 7vmin;
     height: 7vmin;
-    fill: none; /* Quitamos el relleno */
-    stroke: white; /* Color de la línea */
-    stroke-width: 6px; /* Grosor del trazo */
+    fill: none;
+    stroke: white;
+    stroke-width: 6px;
     flex-shrink: 0;
 }
 
 #media-title {
     color: white;
     font-size: 5vmin;
-    /* font-weight: bold; ELIMINADO */
     font-weight: normal;
     white-space: nowrap;
     overflow: hidden;
@@ -68,32 +66,55 @@ html, body {
     padding: 0 10vw 4vh 10vw;
 }
 
-/* --- CUADRÍCULA DE NAVEGACIÓN --- */
+/* --- BOTÓN TV RECTANGULAR --- */
+.btn-tv-rect {
+    width: 100%;
+    height: 8vmin;
+    margin: 0 auto 2.5vmin auto;
+    background-color: #444;
+    color: white;
+    border: none;
+    border-radius: 2.5vmin;
+    font-size: 3.5vmin;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 1vmin 2vmin rgba(0,0,0,0.2);
+    transition: transform 0.1s, filter 0.1s;
+}
+
+.btn-tv-rect:active {
+    transform: scale(0.95);
+    filter: brightness(0.8);
+}
+
+/* --- CUADRÍCULAS --- */
 .nav-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
-    column-gap: 3vmin;
-    row-gap: 3.5vmin; 
+    column-gap: 2.5vmin; /* Reducción 15% aprox (antes 3vmin) */
+    row-gap: 3vmin;      /* Reducción 15% aprox (antes 3.5vmin) */
     place-items: center;
     width: 100%;
-    margin-bottom: 3.5vmin; 
+    margin-bottom: 3vmin; 
 }
 
-/* --- CUADRÍCULA DE AUDIO --- */
 .audio-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    column-gap: 3vmin;
+    column-gap: 2.5vmin;
     place-items: center;
     width: 100%;
 }
 
-/* --- BOTONES CUADRADOS --- */
+/* --- BOTONES --- */
 .btn-square {
-    width: 18vmin;
-    height: 18vmin;
-    border-radius: 3vmin;
+    width: 15.3vmin; /* Reducción exacta del 15% (18 * 0.85) */
+    height: 15.3vmin; 
+    border-radius: 2.5vmin; 
     border: none;
     display: flex;
     align-items: center;
@@ -102,7 +123,7 @@ html, body {
     transition: transform 0.1s, filter 0.1s;
     cursor: pointer;
     padding: 0;
-    margin-bottom: 3.5vmin; 
+    margin-bottom: 3vmin; 
 }
 
 .btn-square svg {
@@ -112,27 +133,27 @@ html, body {
 }
 
 .btn-square span {
-    font-size: 7vmin;
+    font-size: 6vmin; /* Reducción 15% (antes 7vmin) */
     font-weight: bold;
     line-height: 1;
     display: block;
 }
 
-/* --- BOTÓN DE APAGAR --- */
+/* Botón de apagar */
 .power {
     position: absolute; 
     right: 4vw;
     bottom: 0;       
     transform: translateY(50%); 
-    width: 18vmin; /* Aseguramos mismo tamaño */
-    height: 18vmin; 
+    width: 15.3vmin; 
+    height: 15.3vmin; 
     background-color: #f3694c;
     color: white;
-    border-radius: 3vmin; /* Aseguramos mismo redondeo */
+    border-radius: 2.5vmin;
 }
 
 .power svg {
-    width: 55%; /* Ajustado al 55% como el resto para que no parezca más grande */
+    width: 55%; 
     height: 55%;
 }
 
@@ -148,31 +169,110 @@ html, body {
 }
 
 /* --- COLORES --- */
-.gray { 
-    background-color: #e0e0e0; 
-    color: #333; 
-}
-
-.blue { 
-    background-color: #7a5adc;
-    color: white; 
-}
-
-.orange { 
-    background-color: #00aecf; 
-    color: white; 
-}
-
-.orange span { 
-    font-size: 5vmin; 
-}
-
-.dark { 
-    background-color: #333; 
-    color: #e0e0e0; 
-}
+.gray { background-color: #e0e0e0; color: #333; }
+.blue { background-color: #7a5adc; color: white; }
+.orange { background-color: #00aecf; color: white; }
+.orange span { font-size: 4.25vmin; } 
+.dark { background-color: #333; color: #e0e0e0; margin-bottom: 6vmin; }
 
 .mirror-vertical {
     display: inline-block;
     transform: scaleY(-1);
+}
+
+/* =========================================
+   VENTANA EMERGENTE (IPTV / LIVE TV)
+   ========================================= */
+.hidden { display: none !important; }
+
+#tv-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    background-color: #1a1a22;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    padding: 3vh 4vw;
+}
+
+.overlay-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: white;
+    font-size: 5vmin;
+    font-weight: bold;
+    margin-bottom: 3vh;
+    border-bottom: 2px solid #333;
+    padding-bottom: 2vh;
+}
+
+#close-tv {
+    background-color: #f3694c;
+    color: white;
+    border: none;
+    border-radius: 2vmin;
+    padding: 1vmin 3vmin;
+    font-size: 4vmin;
+    cursor: pointer;
+}
+
+#tv-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2vmin;
+    margin-bottom: 3vh;
+}
+
+.group-btn {
+    background-color: #333;
+    color: #e0e0e0;
+    border: none;
+    border-radius: 2vmin;
+    padding: 1.5vmin 4vmin;
+    font-size: 3vmin;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.group-btn.active {
+    background-color: #7a5adc;
+    color: white;
+    font-weight: bold;
+}
+
+#tv-channels {
+    flex-grow: 1;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(25vw, 1fr));
+    gap: 2vmin;
+    align-content: start;
+}
+
+.channel-btn {
+    background-color: #2b2b36;
+    color: white;
+    border: 1px solid #444;
+    border-radius: 2vmin;
+    padding: 2vmin;
+    font-size: 3vmin;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 2vmin;
+}
+
+.channel-btn img {
+    width: 6vmin;
+    height: 6vmin;
+    object-fit: contain;
+    background-color: #111;
+    border-radius: 1vmin;
+}
+
+.channel-btn:active {
+    background-color: #444;
 }
