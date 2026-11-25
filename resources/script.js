@@ -1,5 +1,5 @@
 // --- CONFIGURACIÓN ---
-const KODI_IP = '192.168.1.100'; // <--- ¡CÁMBIALO POR TU IP!
+const KODI_IP = '192.168.1.136';
 const KODI_PORT = '8080';
 const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
 

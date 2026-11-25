@@ -24,15 +24,16 @@ html, body {
     height: 12vh;
     padding: 0 4vw;
     background: linear-gradient(180deg, #1a1a22 0%, #2b2b36 100%);
+    flex-shrink: 0;
 }
 
 /* --- CONTENEDOR PRINCIPAL --- */
 .remote-container {
     display: flex;
     flex-direction: column;
-    justify-content: space-between; /* Empuja el audio al fondo */
+    justify-content: flex-end; /* Esto empuja todo el contenido hacia abajo */
     flex-grow: 1;
-    padding: 0 4vw 3vh 4vw;
+    padding: 0 4vw 4vh 4vw; /* Un pelín más de margen inferior */
 }
 
 /* --- CUADRÍCULA DE NAVEGACIÓN --- */
@@ -41,8 +42,10 @@ html, body {
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
     column-gap: 3vmin;
-    row-gap: 1vmin; /* Juntamos más los botones verticalmente */
+    row-gap: 3.5vmin; /* Aumentado de 1vmin a 3.5vmin para separar verticalmente */
     place-items: center;
+    width: 100%;
+    margin-bottom: 6vh; /* Separación entre los botones de navegación y los de volumen */
 }
 
 /* --- CUADRÍCULA DE AUDIO --- */
@@ -51,12 +54,14 @@ html, body {
     grid-template-columns: repeat(3, 1fr);
     column-gap: 3vmin;
     place-items: center;
+    width: 100%;
+    /* Eliminamos el margin-top: auto anterior para que no se separe del bloque de arriba */
 }
 
 /* --- BOTONES CUADRADOS --- */
 .btn-square {
-    width: 20vmin;
-    height: 20vmin;
+    width: 18vmin;
+    height: 18vmin;
     border-radius: 3vmin;
     border: none;
     display: flex;
@@ -65,6 +70,7 @@ html, body {
     box-shadow: 0 1vmin 2vmin rgba(0,0,0,0.2);
     transition: transform 0.1s, filter 0.1s;
     cursor: pointer;
+    padding: 0;
 }
 
 /* Estilo para los iconos SVG */
@@ -76,9 +82,10 @@ html, body {
 
 /* Estilo para los iconos de texto (flechas, i, atrás) */
 .btn-square span {
-    font-size: 6vmin;
+    font-size: 7vmin;
     font-weight: bold;
     line-height: 1;
+    display: block;
 }
 
 /* Botón de apagar */
@@ -118,7 +125,6 @@ html, body {
     font-size: 4vmin; /* "OK" un poco más pequeño */
 }
 
-/* Colores invertidos para el audio (fondo oscuro, icono claro) */
 .dark {
     background-color: #333;
     color: #e0e0e0;
@@ -126,6 +132,6 @@ html, body {
 
 /* Transformación para el icono de Atrás (espejo vertical) */
 .mirror-vertical {
-    display: inline-block; /* Necesario para aplicar transformaciones */
+    display: inline-block;
     transform: scaleY(-1);
 }
