@@ -1,6 +1,7 @@
+[UPDATE]
 // --- CONFIGURACIÓN ---
-const KODI_IP = '192.168.1.136';
-const KODI_PORT = '8080';
+const KODI_IP = '[UPDATE]';
+const KODI_PORT = '[UPDATE]';
 const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
 const KODI_IMG_URL = `http://${KODI_IP}:${KODI_PORT}/image/`;
 
@@ -343,7 +344,7 @@ const localBack = document.getElementById('local-back');
 const localTitle = document.getElementById('local-title');
 let localHistory = [];
 
-const LOCAL_PATH = 'F:/Users/Usuario/Videos/'; 
+const LOCAL_PATH = '[UPDATE]'; 
 
 document.getElementById('btn-local').addEventListener('click', () => {
     localOverlay.classList.remove('hidden');
