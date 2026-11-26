@@ -111,7 +111,6 @@ html, body {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
-    column-gap: 2.5vmin;
     row-gap: 3vmin; 
     place-items: center;
     width: 100%;
@@ -121,7 +120,6 @@ html, body {
 .audio-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    column-gap: 2.5vmin;
     place-items: center;
     width: 100%;
 }

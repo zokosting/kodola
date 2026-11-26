@@ -1,8 +1,6 @@
-// DO NOT FORGET TO UPDATE THE VALUES [PUT HERE] 
-
 // --- CONFIGURACIÓN ---
-const KODI_IP = '[PUT HERE]';
-const KODI_PORT = '[PUT HERE]';
+const KODI_IP = '192.168.1.136';
+const KODI_PORT = '8080';
 const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
 const KODI_IMG_URL = `http://${KODI_IP}:${KODI_PORT}/image/`;
 
@@ -13,20 +11,28 @@ function cleanLabel(text) {
 
 function getKodiImageUrl(thumb) {
     if (!thumb) return '';
-    if (thumb.startsWith('image://') || thumb.includes('pvrchannel_tv')) {
-        if (thumb.includes('%25')) {
-            try {
-                const decoded = decodeURIComponent(thumb);
-                return `${KODI_IMG_URL}${encodeURIComponent(decoded)}`;
-            } catch (e) {
-                return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
-            }
-        }
-        return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
+
+    // 1. Si Kodi devuelve una URI con esquema image://
+    if (thumb.startsWith('image://')) {
+        // Aseguramos que termine en '/' antes de codificar (requisito del VFS de texturas de Kodi)
+        let normalized = thumb.endsWith('/') ? thumb : `${thumb}/`;
+        return `${KODI_IMG_URL}${encodeURIComponent(normalized)}`;
     }
-    if (thumb.startsWith('http')) {
-        return `${KODI_IMG_URL}image%3A%2F%2F${encodeURIComponent(thumb)}`;
+
+    // 2. Si viene sin image:// pero contiene pvrchannel_tv u otro prefijo virtual
+    if (thumb.includes('pvrchannel_tv')) {
+        let normalized = thumb.startsWith('image://') ? thumb : `image://${thumb}`;
+        if (!normalized.endsWith('/')) normalized += '/';
+        return `${KODI_IMG_URL}${encodeURIComponent(normalized)}`;
     }
+
+    // 3. Si es una URL HTTP/HTTPS directa
+    if (thumb.startsWith('http://') || thumb.startsWith('https://')) {
+        const kodiUri = `image://${encodeURIComponent(thumb)}/`;
+        return `${KODI_IMG_URL}${encodeURIComponent(kodiUri)}`;
+    }
+
+    // 4. Cualquier otra ruta local o relativa
     return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
 }
 
@@ -152,7 +158,7 @@ async function loadChannelGroups() {
 
 async function loadChannels(groupId) {
     tvChannels.innerHTML = '<span style="color:white;">Cargando canales...</span>';
-    const channels = await sendKodiCommand('PVR.GetChannels', { channelgroupid: groupId, properties: ['thumbnail'] }, true);
+    const channels = await sendKodiCommand('PVR.GetChannels', { channelgroupid: groupId, properties: ['thumbnail', 'icon'] }, true);
     
     if (channels && channels.channels) {
         tvChannels.innerHTML = '';
@@ -160,7 +166,10 @@ async function loadChannels(groupId) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             
-            let imgHtml = channel.thumbnail ? `<img src="${getKodiImageUrl(channel.thumbnail)}">` : '';
+            // Priorizamos 'icon' (logo del canal) frente a 'thumbnail' (que a veces trae la imagen del programa EPG)
+            const rawImg = channel.icon || channel.thumbnail;
+            const imgUrl = getKodiImageUrl(rawImg);
+            let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
             
             btn.innerHTML = `${imgHtml} <span>${cleanLabel(channel.label)}</span>`; 
             btn.onclick = () => {
@@ -223,7 +232,8 @@ async function loadYoutube(path, title) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             
-            let imgHtml = item.thumbnail ? `<img src="${getKodiImageUrl(item.thumbnail)}">` : '';
+            const imgUrl = getKodiImageUrl(item.thumbnail);
+            let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
             let cleanTitle = cleanLabel(item.label);
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
             
@@ -253,7 +263,7 @@ const localTitle = document.getElementById('local-title');
 let localHistory = [];
 
 // Ruta en formato Windows (Asegúrate de que es accesible por Kodi)
-const LOCAL_PATH = '[PUT HERE]'; 
+const LOCAL_PATH = 'F:\Users\Usuario\Videos\'; 
 
 document.getElementById('btn-local').addEventListener('click', () => {
     localOverlay.classList.remove('hidden');
@@ -295,7 +305,8 @@ async function loadLocalFiles(path, title) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             
-            let imgHtml = item.thumbnail ? `<img src="${getKodiImageUrl(item.thumbnail)}">` : '';
+            const imgUrl = getKodiImageUrl(item.thumbnail);
+            let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
             let cleanTitle = cleanLabel(item.label);
             
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
