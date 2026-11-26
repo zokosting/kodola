@@ -33,39 +33,33 @@ function getKodiImageUrl(thumb) {
 
 // --- NUEVA FUNCIÓN: BUSCAR PÓSTER EN INTERNET ---
 async function getMoviePoster(title) {
-    // Limpiamos el nombre del archivo (quitamos .mkv, .mp4, etc.)
     let cleanTitle = title.replace(/\.[^/.]+$/, "").replace(/_/g, ' ').trim();
     
-    // 1. Comprobar si la imagen ya está guardada en la memoria de la tablet
     let cache = {};
     try {
         cache = JSON.parse(localStorage.getItem('kodi_movie_posters')) || {};
     } catch (e) {}
 
     if (cache[cleanTitle]) {
-        return cache[cleanTitle]; // ¡Carga instantánea!
+        return cache[cleanTitle]; 
     }
 
-    // 2. Si no está en caché, buscar en iTunes (No requiere API Key)
     try {
         let res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`);
         let data = await res.json();
         
         if (data.resultCount > 0) {
-            // iTunes devuelve imágenes de 100x100, las cambiamos a 600x600 para que se vean bien
             let imgUrl = data.results[0].artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg');
             cache[cleanTitle] = imgUrl;
-            localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); // Guardamos en memoria
+            localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); 
             return imgUrl;
         }
     } catch (e) {
         console.error("Error buscando póster en iTunes", e);
     }
 
-    // 3. Si no se encuentra, generamos una imagen genérica con el título
     return `https://placehold.co/400x600/2b2b36/55c7c2?text=${encodeURIComponent(cleanTitle)}`;
 }
-
 
 async function sendKodiCommand(method, params = {}, returnData = false) {
     try {
@@ -268,8 +262,8 @@ async function loadYoutube(path, title) {
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
             
             btn.onclick = () => {
-                // DETECCIÓN DEL BOTÓN BUSCAR EN YOUTUBE
-                if (cleanTitle.toLowerCase().includes('buscar') || cleanTitle.toLowerCase().includes('search')) {
+                // DETECCIÓN DEL BOTÓN NUEVA BÚSQUEDA EN YOUTUBE
+                if (cleanTitle.toLowerCase().includes('nueva búsqueda') || cleanTitle.toLowerCase().includes('new search')) {
                     // 1. Abrimos la carpeta en Kodi (teclado en la TV)
                     loadYoutube(item.file, item.label);
                     
@@ -301,18 +295,14 @@ async function loadYoutube(path, title) {
 // =========================================
 const hiddenSearch = document.getElementById('hidden-search');
 
-// Cada vez que escribes una letra en el teclado de la tablet...
 hiddenSearch.addEventListener('input', (e) => {
-    // Enviamos el texto actual a Kodi sin pulsar "Enter" aún
     sendKodiCommand('Input.SendText', { text: e.target.value, done: false });
 });
 
-// Si pulsas "Enter" (o "Buscar" en el teclado de la tablet)...
 hiddenSearch.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
-        // Enviamos el texto definitivo y le decimos a Kodi que procese la búsqueda
         sendKodiCommand('Input.SendText', { text: e.target.value, done: true });
-        hiddenSearch.blur(); // Cierra el teclado de la tablet
+        hiddenSearch.blur(); 
     }
 });
 
@@ -369,10 +359,8 @@ async function loadLocalFiles(path, title) {
             
             let cleanTitle = cleanLabel(item.label);
             
-            // Ponemos la etiqueta <img> sin src para que se cargue de forma asíncrona
             btn.innerHTML = `<img src="" loading="lazy" style="object-fit: contain;"> <span>${cleanTitle}</span>`;
             
-            // Buscamos la imagen de internet (esto no bloquea la interfaz)
             if (item.isFolder === false) {
                 getMoviePoster(cleanTitle).then(url => {
                     let imgEl = btn.querySelector('img');
