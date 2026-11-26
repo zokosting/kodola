@@ -113,15 +113,17 @@ html, body {
     grid-template-rows: repeat(3, 1fr);
     row-gap: 3vmin; 
     place-items: center;
-    width: 100%;
-    margin-bottom: 3vmin; 
+    width: 90%;
+    margin-bottom: 3vmin;
+    align-self: center;
 }
 
 .audio-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     place-items: center;
-    width: 100%;
+    width: 90%;
+    align-self: center;
 }
 
 /* --- BOTONES --- */

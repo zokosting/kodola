@@ -31,34 +31,42 @@ function getKodiImageUrl(thumb) {
     return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
 }
 
-// --- NUEVA FUNCIÓN: BUSCAR PÓSTER EN INTERNET ---
+// --- NUEVA FUNCIÓN: GENERAR IMAGEN VIRTUAL (Súper rápida, sin internet) ---
+function generateFallbackImage(text) {
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+        <rect width="400" height="600" fill="#2b2b36"/>
+        <text x="50%" y="50%" fill="#55c7c2" font-size="28" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle" font-weight="bold">${text}</text>
+    </svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+// --- NUEVA FUNCIÓN: BUSCAR PÓSTER REAL EN INTERNET ---
 async function getMoviePoster(title) {
-    let cleanTitle = title.replace(/\.[^/.]+$/, "").replace(/_/g, ' ').trim();
+    let cleanTitle = title.replace(/\.[^/.]+$/, "").replace(/_/g, ' ').replace(/\(.*?\)/g, '').trim();
     
     let cache = {};
     try {
         cache = JSON.parse(localStorage.getItem('kodi_movie_posters')) || {};
     } catch (e) {}
 
-    if (cache[cleanTitle]) {
-        return cache[cleanTitle]; 
-    }
+    if (cache[cleanTitle]) return cache[cleanTitle]; 
 
     try {
+        // Buscamos en la API pública de iTunes
         let res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`);
         let data = await res.json();
         
         if (data.resultCount > 0) {
-            let imgUrl = data.results[0].artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg');
+            // Expresión regular para asegurar que cambiamos el tamaño de la imagen correctamente
+            let imgUrl = data.results[0].artworkUrl100.replace(/\/[0-9]+x[0-9]+bb\./, '/600x600bb.');
             cache[cleanTitle] = imgUrl;
             localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); 
             return imgUrl;
         }
     } catch (e) {
-        console.error("Error buscando póster en iTunes", e);
+        console.log("No se pudo conectar a iTunes para: " + cleanTitle);
     }
-
-    return `https://placehold.co/400x600/2b2b36/55c7c2?text=${encodeURIComponent(cleanTitle)}`;
+    return null; // Si falla, devolvemos null para que se quede la imagen virtual
 }
 
 async function sendKodiCommand(method, params = {}, returnData = false) {
@@ -262,16 +270,12 @@ async function loadYoutube(path, title) {
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
             
             btn.onclick = () => {
-                // DETECCIÓN DEL BOTÓN NUEVA BÚSQUEDA EN YOUTUBE
                 if (cleanTitle.toLowerCase().includes('nueva búsqueda') || cleanTitle.toLowerCase().includes('new search')) {
-                    // 1. Abrimos la carpeta en Kodi (teclado en la TV)
                     loadYoutube(item.file, item.label);
-                    
-                    // 2. Hacemos foco en el input invisible de la tablet (teclado en la tablet)
                     setTimeout(() => {
                         const hiddenInput = document.getElementById('hidden-search');
-                        hiddenInput.value = ''; // Limpiamos por si había texto anterior
-                        hiddenInput.focus();    // Fuerza la apertura del teclado
+                        hiddenInput.value = ''; 
+                        hiddenInput.focus();    
                     }, 600);
                     return;
                 }
@@ -357,14 +361,21 @@ async function loadLocalFiles(path, title) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             
-            let cleanTitle = cleanLabel(item.label);
+            let rawTitle = cleanLabel(item.label);
+            let cleanTitle = rawTitle.replace(/\.[^/.]+$/, ""); // Quita .mkv, .mp4
             
-            btn.innerHTML = `<img src="" loading="lazy" style="object-fit: contain;"> <span>${cleanTitle}</span>`;
+            // 1. Mostramos inmediatamente la imagen generada por código (0ms)
+            let fallbackUrl = generateFallbackImage(cleanTitle);
+            btn.innerHTML = `<img src="${fallbackUrl}" loading="lazy" style="object-fit: contain;"> <span>${rawTitle}</span>`;
             
+            // 2. Si es un archivo de vídeo, buscamos el póster real en internet en segundo plano
             if (item.isFolder === false) {
-                getMoviePoster(cleanTitle).then(url => {
-                    let imgEl = btn.querySelector('img');
-                    if (imgEl) imgEl.src = url;
+                getMoviePoster(cleanTitle).then(realPosterUrl => {
+                    if (realPosterUrl) {
+                        let imgEl = btn.querySelector('img');
+                        // 3. Cuando llega la foto real, sustituimos la virtual
+                        if (imgEl) imgEl.src = realPosterUrl; 
+                    }
                 });
             }
 
