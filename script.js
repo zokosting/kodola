@@ -31,6 +31,42 @@ function getKodiImageUrl(thumb) {
     return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
 }
 
+// --- NUEVA FUNCIÓN: BUSCAR PÓSTER EN INTERNET ---
+async function getMoviePoster(title) {
+    // Limpiamos el nombre del archivo (quitamos .mkv, .mp4, etc.)
+    let cleanTitle = title.replace(/\.[^/.]+$/, "").replace(/_/g, ' ').trim();
+    
+    // 1. Comprobar si la imagen ya está guardada en la memoria de la tablet
+    let cache = {};
+    try {
+        cache = JSON.parse(localStorage.getItem('kodi_movie_posters')) || {};
+    } catch (e) {}
+
+    if (cache[cleanTitle]) {
+        return cache[cleanTitle]; // ¡Carga instantánea!
+    }
+
+    // 2. Si no está en caché, buscar en iTunes (No requiere API Key)
+    try {
+        let res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`);
+        let data = await res.json();
+        
+        if (data.resultCount > 0) {
+            // iTunes devuelve imágenes de 100x100, las cambiamos a 600x600 para que se vean bien
+            let imgUrl = data.results[0].artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg');
+            cache[cleanTitle] = imgUrl;
+            localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); // Guardamos en memoria
+            return imgUrl;
+        }
+    } catch (e) {
+        console.error("Error buscando póster en iTunes", e);
+    }
+
+    // 3. Si no se encuentra, generamos una imagen genérica con el título
+    return `https://placehold.co/400x600/2b2b36/55c7c2?text=${encodeURIComponent(cleanTitle)}`;
+}
+
+
 async function sendKodiCommand(method, params = {}, returnData = false) {
     try {
         const response = await fetch(KODI_URL, {
@@ -331,20 +367,19 @@ async function loadLocalFiles(path, title) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             
-            let imgUrl = getKodiImageUrl(item.thumbnail);
-            
-            // Generador de pósters si no hay imagen
-            if (!imgUrl || item.isFolder === false) {
-                let movieName = item.label.replace(/\.[^/.]+$/, ""); 
-                let encodedName = encodeURIComponent(movieName);
-                imgUrl = `https://placehold.co/400x600/2b2b36/55c7c2?text=${encodedName}`;
-            }
-            
-            let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" style="object-fit: contain;">` : '';
             let cleanTitle = cleanLabel(item.label);
             
-            btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
+            // Ponemos la etiqueta <img> sin src para que se cargue de forma asíncrona
+            btn.innerHTML = `<img src="" loading="lazy" style="object-fit: contain;"> <span>${cleanTitle}</span>`;
             
+            // Buscamos la imagen de internet (esto no bloquea la interfaz)
+            if (item.isFolder === false) {
+                getMoviePoster(cleanTitle).then(url => {
+                    let imgEl = btn.querySelector('img');
+                    if (imgEl) imgEl.src = url;
+                });
+            }
+
             btn.onclick = () => {
                 if (item.isFolder === true || item.filetype === 'directory') {
                     loadLocalFiles(item.file, item.label);
