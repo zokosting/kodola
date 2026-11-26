@@ -1,6 +1,8 @@
+// DO NOT FORGET TO UPDATE THE VALUES [PUT HERE] 
+
 // --- CONFIGURACIÓN ---
-const KODI_IP = '192.168.1.136';
-const KODI_PORT = '8080';
+const KODI_IP = '[PUT HERE]';
+const KODI_PORT = '[PUT HERE]';
 const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
 const KODI_IMG_URL = `http://${KODI_IP}:${KODI_PORT}/image/`;
 
@@ -251,7 +253,7 @@ const localTitle = document.getElementById('local-title');
 let localHistory = [];
 
 // Ruta en formato Windows (Asegúrate de que es accesible por Kodi)
-const LOCAL_PATH = 'F:/Users/Usuario/Videos/'; 
+const LOCAL_PATH = '[PUT HERE]'; 
 
 document.getElementById('btn-local').addEventListener('click', () => {
     localOverlay.classList.remove('hidden');
