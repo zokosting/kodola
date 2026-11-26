@@ -12,26 +12,22 @@ function cleanLabel(text) {
 function getKodiImageUrl(thumb) {
     if (!thumb) return '';
 
-    // 1. Si Kodi devuelve una URI con esquema image://
     if (thumb.startsWith('image://')) {
         let normalized = thumb.endsWith('/') ? thumb : `${thumb}/`;
         return `${KODI_IMG_URL}${encodeURIComponent(normalized)}`;
     }
 
-    // 2. Si viene sin image:// pero contiene pvrchannel_tv u otro prefijo virtual
     if (thumb.includes('pvrchannel_tv')) {
         let normalized = thumb.startsWith('image://') ? thumb : `image://${thumb}`;
         if (!normalized.endsWith('/')) normalized += '/';
         return `${KODI_IMG_URL}${encodeURIComponent(normalized)}`;
     }
 
-    // 3. Si es una URL HTTP/HTTPS directa
     if (thumb.startsWith('http://') || thumb.startsWith('https://')) {
         const kodiUri = `image://${encodeURIComponent(thumb)}/`;
         return `${KODI_IMG_URL}${encodeURIComponent(kodiUri)}`;
     }
 
-    // 4. Cualquier otra ruta local o relativa
     return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
 }
 
@@ -238,17 +234,15 @@ async function loadYoutube(path, title) {
             btn.onclick = () => {
                 // DETECCIÓN DEL BOTÓN BUSCAR EN YOUTUBE
                 if (cleanTitle.toLowerCase().includes('buscar') || cleanTitle.toLowerCase().includes('search')) {
-                    // 1. Abrimos la carpeta de búsqueda en Kodi (esto abre el teclado en la TV)
+                    // 1. Abrimos la carpeta en Kodi (teclado en la TV)
                     loadYoutube(item.file, item.label);
                     
-                    // 2. Esperamos 800ms a que la TV reaccione y abrimos el teclado de la tablet
+                    // 2. Hacemos foco en el input invisible de la tablet (teclado en la tablet)
                     setTimeout(() => {
-                        const query = prompt("Buscar en YouTube:");
-                        if (query) {
-                            // 3. Enviamos el texto escrito en la tablet a la TV
-                            sendKodiCommand('Input.SendText', { text: query, done: true });
-                        }
-                    }, 800);
+                        const hiddenInput = document.getElementById('hidden-search');
+                        hiddenInput.value = ''; // Limpiamos por si había texto anterior
+                        hiddenInput.focus();    // Fuerza la apertura del teclado
+                    }, 600);
                     return;
                 }
 
@@ -265,6 +259,26 @@ async function loadYoutube(path, title) {
         ytItems.innerHTML = '<span style="color:white;">No hay resultados o error al cargar.</span>';
     }
 }
+
+// =========================================
+// LÓGICA DE TECLADO EN TIEMPO REAL (TABLET -> TV)
+// =========================================
+const hiddenSearch = document.getElementById('hidden-search');
+
+// Cada vez que escribes una letra en el teclado de la tablet...
+hiddenSearch.addEventListener('input', (e) => {
+    // Enviamos el texto actual a Kodi sin pulsar "Enter" aún
+    sendKodiCommand('Input.SendText', { text: e.target.value, done: false });
+});
+
+// Si pulsas "Enter" (o "Buscar" en el teclado de la tablet)...
+hiddenSearch.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        // Enviamos el texto definitivo y le decimos a Kodi que procese la búsqueda
+        sendKodiCommand('Input.SendText', { text: e.target.value, done: true });
+        hiddenSearch.blur(); // Cierra el teclado de la tablet
+    }
+});
 
 // =========================================
 // LÓGICA DE ARCHIVOS LOCALES (PELÍCULAS)
@@ -319,6 +333,7 @@ async function loadLocalFiles(path, title) {
             
             let imgUrl = getKodiImageUrl(item.thumbnail);
             
+            // Generador de pósters si no hay imagen
             if (!imgUrl || item.isFolder === false) {
                 let movieName = item.label.replace(/\.[^/.]+$/, ""); 
                 let encodedName = encodeURIComponent(movieName);

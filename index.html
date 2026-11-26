@@ -68,7 +68,7 @@
             </button>
 
             <button class="btn-square gray" data-action="Info">
-                <span>ℹ</span>
+                <span style="font-size: 8vmin;">ℹ</span>
             </button>
             <button class="btn-square blue" data-action="Down">
                 <span>▼</span>
@@ -122,6 +122,9 @@
         </div>
         <div id="local-items" class="channel-list"></div>
     </div>
+
+    <!-- CAMPO DE TEXTO INVISIBLE PARA FORZAR EL TECLADO DE LA TABLET -->
+    <input type="text" id="hidden-search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
 
     <script src="script.js"></script>
 </body>

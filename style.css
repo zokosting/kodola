@@ -327,3 +327,17 @@ html, body {
 .channel-btn:active {
     background-color: #444;
 }
+
+/* Campo de texto invisible para abrir el teclado de la tablet */
+#hidden-search {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    opacity: 0.01;
+    z-index: -1;
+    border: none;
+    outline: none;
+    background: transparent;
+}
