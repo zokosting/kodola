@@ -14,7 +14,6 @@ function getKodiImageUrl(thumb) {
 
     // 1. Si Kodi devuelve una URI con esquema image://
     if (thumb.startsWith('image://')) {
-        // Aseguramos que termine en '/' antes de codificar (requisito del VFS de texturas de Kodi)
         let normalized = thumb.endsWith('/') ? thumb : `${thumb}/`;
         return `${KODI_IMG_URL}${encodeURIComponent(normalized)}`;
     }
@@ -166,7 +165,6 @@ async function loadChannels(groupId) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             
-            // Priorizamos 'icon' (logo del canal) frente a 'thumbnail' (que a veces trae la imagen del programa EPG)
             const rawImg = channel.icon || channel.thumbnail;
             const imgUrl = getKodiImageUrl(rawImg);
             let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
@@ -238,11 +236,26 @@ async function loadYoutube(path, title) {
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
             
             btn.onclick = () => {
+                // DETECCIÓN DEL BOTÓN BUSCAR EN YOUTUBE
+                if (cleanTitle.toLowerCase().includes('buscar') || cleanTitle.toLowerCase().includes('search')) {
+                    // 1. Abrimos la carpeta de búsqueda en Kodi (esto abre el teclado en la TV)
+                    loadYoutube(item.file, item.label);
+                    
+                    // 2. Esperamos 800ms a que la TV reaccione y abrimos el teclado de la tablet
+                    setTimeout(() => {
+                        const query = prompt("Buscar en YouTube:");
+                        if (query) {
+                            // 3. Enviamos el texto escrito en la tablet a la TV
+                            sendKodiCommand('Input.SendText', { text: query, done: true });
+                        }
+                    }, 800);
+                    return;
+                }
+
                 if (item.isFolder === false || item.filetype === 'file') {
                     sendKodiCommand('Player.Open', { item: { file: item.file } });
                     ytOverlay.classList.add('hidden');
                 } else {
-                    // Si es la carpeta "Buscar", Kodi abrirá el teclado en la TV al intentar cargarla
                     loadYoutube(item.file, item.label);
                 }
             };
@@ -262,8 +275,7 @@ const localBack = document.getElementById('local-back');
 const localTitle = document.getElementById('local-title');
 let localHistory = [];
 
-// Ruta en formato Windows (Asegúrate de que es accesible por Kodi)
-const LOCAL_PATH = 'F:\Users\Usuario\Videos\'; 
+const LOCAL_PATH = 'F:/Users/Usuario/Videos/'; 
 
 document.getElementById('btn-local').addEventListener('click', () => {
     localOverlay.classList.remove('hidden');
@@ -305,8 +317,15 @@ async function loadLocalFiles(path, title) {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
             
-            const imgUrl = getKodiImageUrl(item.thumbnail);
-            let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
+            let imgUrl = getKodiImageUrl(item.thumbnail);
+            
+            if (!imgUrl || item.isFolder === false) {
+                let movieName = item.label.replace(/\.[^/.]+$/, ""); 
+                let encodedName = encodeURIComponent(movieName);
+                imgUrl = `https://placehold.co/400x600/2b2b36/55c7c2?text=${encodedName}`;
+            }
+            
+            let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" style="object-fit: contain;">` : '';
             let cleanTitle = cleanLabel(item.label);
             
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
