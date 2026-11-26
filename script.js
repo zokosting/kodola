@@ -11,38 +11,44 @@ function cleanLabel(text) {
 
 function getKodiImageUrl(thumb) {
     if (!thumb) return '';
-
     if (thumb.startsWith('image://')) {
         let normalized = thumb.endsWith('/') ? thumb : `${thumb}/`;
         return `${KODI_IMG_URL}${encodeURIComponent(normalized)}`;
     }
-
     if (thumb.includes('pvrchannel_tv')) {
         let normalized = thumb.startsWith('image://') ? thumb : `image://${thumb}`;
         if (!normalized.endsWith('/')) normalized += '/';
         return `${KODI_IMG_URL}${encodeURIComponent(normalized)}`;
     }
-
     if (thumb.startsWith('http://') || thumb.startsWith('https://')) {
         const kodiUri = `image://${encodeURIComponent(thumb)}/`;
         return `${KODI_IMG_URL}${encodeURIComponent(kodiUri)}`;
     }
-
     return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
 }
 
-// --- NUEVA FUNCIÓN: GENERAR IMAGEN VIRTUAL (Súper rápida, sin internet) ---
+// --- FUNCIÓN: GENERAR IMAGEN VIRTUAL CUADRADA ---
 function generateFallbackImage(text) {
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
-        <rect width="400" height="600" fill="#2b2b36"/>
-        <text x="50%" y="50%" fill="#55c7c2" font-size="28" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle" font-weight="bold">${text}</text>
+    // Cortamos el texto si es muy largo para que no se salga del cuadro
+    let shortText = text.length > 18 ? text.substring(0, 18) + '...' : text;
+    
+    // Generamos un SVG cuadrado (400x400) que encaja perfecto
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+        <rect width="400" height="400" fill="#2b2b36"/>
+        <text x="50%" y="50%" fill="#55c7c2" font-size="32" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle" font-weight="bold">${shortText}</text>
     </svg>`;
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-// --- NUEVA FUNCIÓN: BUSCAR PÓSTER REAL EN INTERNET ---
+// --- FUNCIÓN: BUSCAR PÓSTER REAL EN INTERNET (CON BYPASS DE CORS) ---
 async function getMoviePoster(title) {
-    let cleanTitle = title.replace(/\.[^/.]+$/, "").replace(/_/g, ' ').replace(/\(.*?\)/g, '').trim();
+    // Limpiamos el título a lo bruto: quitamos extensión, años (1999), calidades [1080p], etc.
+    let cleanTitle = title.replace(/\.[^/.]+$/, "") // Quita .mkv
+                        .replace(/\(.*?\)/g, '')    // Quita (1999)
+                        .replace(/\[.*?\]/g, '')    // Quita [1080p]
+                        .replace(/(1080p|720p|4k|bluray|bdrip|dvdrip|hdtv|web-dl)/gi, '') // Quita palabras técnicas
+                        .replace(/_/g, ' ')         // Quita guiones bajos
+                        .trim();
     
     let cache = {};
     try {
@@ -52,21 +58,27 @@ async function getMoviePoster(title) {
     if (cache[cleanTitle]) return cache[cleanTitle]; 
 
     try {
-        // Buscamos en la API pública de iTunes
-        let res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`);
+        // 1. Preparamos la URL de búsqueda de Apple
+        const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`;
+        
+        // 2. Usamos un proxy público para evitar el bloqueo CORS de la tablet
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(itunesUrl)}`;
+        
+        let res = await fetch(proxyUrl);
         let data = await res.json();
         
-        if (data.resultCount > 0) {
-            // Expresión regular para asegurar que cambiamos el tamaño de la imagen correctamente
-            let imgUrl = data.results[0].artworkUrl100.replace(/\/[0-9]+x[0-9]+bb\./, '/600x600bb.');
+        if (data.resultCount > 0 && data.results[0].artworkUrl100) {
+            // 3. Obtenemos la imagen en alta resolución
+            let imgUrl = data.results[0].artworkUrl100.replace('100x100bb', '600x600bb');
+            
             cache[cleanTitle] = imgUrl;
             localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); 
             return imgUrl;
         }
     } catch (e) {
-        console.log("No se pudo conectar a iTunes para: " + cleanTitle);
+        console.log("No se pudo conectar al proxy para: " + cleanTitle);
     }
-    return null; // Si falla, devolvemos null para que se quede la imagen virtual
+    return null; // Si falla, se queda la imagen virtual
 }
 
 async function sendKodiCommand(method, params = {}, returnData = false) {
@@ -77,10 +89,7 @@ async function sendKodiCommand(method, params = {}, returnData = false) {
             body: JSON.stringify({ jsonrpc: '2.0', method: method, params: params, id: 1 })
         });
         const data = await response.json();
-        if (data.error) {
-            console.error('Error de Kodi:', data.error);
-            return null;
-        }
+        if (data.error) return null;
         if (returnData) return data.result;
     } catch (error) {
         console.error('Error de red:', error);
@@ -305,8 +314,23 @@ hiddenSearch.addEventListener('input', (e) => {
 
 hiddenSearch.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
-        sendKodiCommand('Input.SendText', { text: e.target.value, done: true });
+        const query = e.target.value;
+        if (!query) return;
+
+        sendKodiCommand('Input.SendText', { text: query, done: true });
         hiddenSearch.blur(); 
+
+        setTimeout(() => {
+            sendKodiCommand('Input.Select');
+
+            setTimeout(() => {
+                if (ytHistory.length > 0) {
+                    const currentPath = ytHistory[ytHistory.length - 1].path;
+                    loadYoutube(currentPath, 'Resultados de búsqueda');
+                }
+            }, 1500);
+            
+        }, 1000);
     }
 });
 
@@ -362,18 +386,17 @@ async function loadLocalFiles(path, title) {
             btn.className = 'channel-btn';
             
             let rawTitle = cleanLabel(item.label);
-            let cleanTitle = rawTitle.replace(/\.[^/.]+$/, ""); // Quita .mkv, .mp4
+            let cleanTitle = rawTitle.replace(/\.[^/.]+$/, ""); 
             
-            // 1. Mostramos inmediatamente la imagen generada por código (0ms)
             let fallbackUrl = generateFallbackImage(cleanTitle);
-            btn.innerHTML = `<img src="${fallbackUrl}" loading="lazy" style="object-fit: contain;"> <span>${rawTitle}</span>`;
             
-            // 2. Si es un archivo de vídeo, buscamos el póster real en internet en segundo plano
+            // Nota: Quitamos el style="object-fit: contain;" y dejamos que el CSS lo ajuste
+            btn.innerHTML = `<img src="${fallbackUrl}" loading="lazy"> <span>${rawTitle}</span>`;
+            
             if (item.isFolder === false) {
                 getMoviePoster(cleanTitle).then(realPosterUrl => {
                     if (realPosterUrl) {
                         let imgEl = btn.querySelector('img');
-                        // 3. Cuando llega la foto real, sustituimos la virtual
                         if (imgEl) imgEl.src = realPosterUrl; 
                     }
                 });
