@@ -14,14 +14,33 @@
         </div>
         
         <div id="apparent-temp">
-            Sen. térmica <span class="apparent-val">--</span><span class="degree-small">°</span>
+            Sensación t. <span class="apparent-val">--</span><span class="degree-small">°</span>
         </div>
         <div id="details-row1">Humedad --% • Bajo --° - Alto --°</div>
-        <div id="details-row2">Viento desde -- hasta -- km/h</div>
+        <div id="details-row2">Viento desde -- hasta --km/h</div>
     </div>
 
     <div id="right-panel"></div>
-    
+
+<script>
+    // Función para entrar en pantalla completa
+    function goFullScreen() {
+        var elem = document.documentElement;
+        if (elem.requestFullscreen) {
+            elem.requestFullscreen();
+        } else if (elem.mozRequestFullScreen) { /* Firefox */
+            elem.mozRequestFullScreen();
+        } else if (elem.webkitRequestFullscreen) { /* Chrome, Safari y Opera */
+            elem.webkitRequestFullscreen();
+        }
+    }
+    // Intenta entrar en pantalla completa al cargar la página
+    window.onload = function() {
+        goFullScreen();
+    };
+    // Si el navegador bloquea el automático, entra al tocar la pantalla
+    document.body.addEventListener('click', goFullScreen, { once: true });
+</script>    
     <script src="script.js"></script>
 </body>
 </html>
