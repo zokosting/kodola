@@ -96,7 +96,7 @@ body {
 #zoko-panel {
     position: absolute;
     top: 40px;
-    right: 30px;
+    right: 20px;
     max-width: 46%;
     max-height: 55vh;
     overflow: hidden;
@@ -136,7 +136,7 @@ body {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
+    gap: 20px;
 }
 
 .kodi-row {
@@ -145,10 +145,10 @@ body {
     align-items: center;
 }
 
-/* Los 4 botones miden lo mismo: un cuarto del ancho del panel (descontando 2 huecos de 12px) */
+/* Los 4 botones miden lo mismo: un tercio del ancho de la fila (descontando 2 huecos de 12px) */
 .kodi-btn {
-    flex: 0 0 calc((100% - 24px) / 4);
-    width: calc((100% - 24px) / 4);
+    flex: 0 0 calc((100% - 24px) / 3);
+    width: calc((100% - 24px) / 3);
     height: 48px;
     border: 1px solid #242426;
     border-radius: 8px;
@@ -181,6 +181,7 @@ body {
 
 .kodi-btn-app {
     align-self: center;
+    flex: 0 0 auto;
 }
 
 .kodi-btn-app svg {
@@ -286,4 +287,3 @@ body {
     color: #FFFFFF;
     border-color: #7d7d7e;
 }
-

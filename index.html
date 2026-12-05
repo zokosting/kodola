@@ -16,7 +16,7 @@
         <div id="apparent-temp">
             Sensación térm. <span class="apparent-val">--</span><span class="degree-small">°</span>
         </div>
-        <div id="details-row1">Precip. --% • Bajo --° - Alto --°</div>
+        <div id="details-row1">Precipitación --% • Bajo --° - Alto --°</div>
         <div class="divider"></div>
         <div id="details-row2">Viento desde -- de hasta -- km/h</div>
     </div>
@@ -27,7 +27,7 @@
 
     <div id="kodi-panel" aria-label="Acceso rápido a Kodi">
         <button id="btn-yatse-open-app" class="kodi-btn kodi-btn-app" type="button" title="Abrir mando Kodi" aria-label="Abrir mando Kodi">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="2,15.5 12,8.5 22,15.5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="2,15.5 12,8.5 22,15.5" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
         </button>
         <div class="kodi-row">
             <button id="btn-kodi-vol-down" class="kodi-btn" type="button" title="Bajar volumen Kodi" aria-label="Bajar volumen Kodi">
@@ -49,7 +49,6 @@
         return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
     }
 
-    // Función para entrar en pantalla completa
     function goFullScreen() {
         if (isFullScreen()) return;
         var elem = document.documentElement;
@@ -60,11 +59,8 @@
         }
     }
 
-    // Intenta entrar en pantalla completa al cargar la página
     window.addEventListener('load', goFullScreen);
 
-    // Pulsar en cualquier parte (salvo botones y el formulario de ajustes)
-    // vuelve a poner la pantalla completa si se ha salido de ella
     function isInteractiveTarget(node) {
         while (node && node !== document) {
             if (node.tagName === 'BUTTON' || node.tagName === 'INPUT' || node.id === 'kodi-setup') return true;

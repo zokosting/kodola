@@ -74,7 +74,7 @@ function updateUI(data) {
 
     document.getElementById('temp').innerHTML = temp + '<span class="degree">°</span>';
     document.getElementById('apparent-temp').innerHTML = 'Sensación térm. <span class="apparent-val">' + apparent + '</span><span class="degree-small">°</span>';
-    document.getElementById('details-row1').innerHTML = 'Precip. <span class="value-highlight">' + precip + '%</span> • Bajo <span class="value-highlight">' + minTemp + '°</span> - Alto <span class="value-highlight">' + maxTemp + '°</span>';
+    document.getElementById('details-row1').innerHTML = 'Precipitación <span class="value-highlight">' + precip + '%</span> • Bajo <span class="value-highlight">' + minTemp + '°</span> - Alto <span class="value-highlight">' + maxTemp + '°</span>';
     document.getElementById('details-row2').innerHTML = 'Viento desde <span class="wind-highlight">' + windDir + '</span> de hasta <span class="wind-highlight">' + windSpeed + '</span> km/h';
 
     var code = current.weathercode;
