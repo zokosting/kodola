@@ -1,419 +1,126 @@
-[UPDATE]
-// --- CONFIGURACIÓN ---
-const KODI_IP = '[UPDATE]';
-const KODI_PORT = '[UPDATE]';
-const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
-const KODI_IMG_URL = `http://${KODI_IP}:${KODI_PORT}/image/`;
+// Variables globales para las coordenadas
+var LAT = 40.4168; // Por defecto (Madrid) por si falla el internet
+var LON = -3.7038;
 
-function cleanLabel(text) {
-    if (!text) return '';
-    return text.replace(/\[.*?\]/g, '').trim();
-}
+// 1. Función para detectar la ubicación por IP
+function getLocationByIP() {
+    var xhrGeo = new XMLHttpRequest();
+    // Usamos ipapi.co, que es gratuito y no requiere clave
+    xhrGeo.open('GET', 'https://ipapi.co/json/', true);
 
-function getKodiImageUrl(thumb) {
-    if (!thumb) return '';
-    if (thumb.startsWith('image://')) {
-        let normalized = thumb.endsWith('/') ? thumb : `${thumb}/`;
-        return `${KODI_IMG_URL}${encodeURIComponent(normalized)}`;
-    }
-    if (thumb.includes('pvrchannel_tv')) {
-        let normalized = thumb.startsWith('image://') ? thumb : `image://${thumb}`;
-        if (!normalized.endsWith('/')) normalized += '/';
-        return `${KODI_IMG_URL}${encodeURIComponent(normalized)}`;
-    }
-    if (thumb.startsWith('http://') || thumb.startsWith('https://')) {
-        const kodiUri = `image://${encodeURIComponent(thumb)}/`;
-        return `${KODI_IMG_URL}${encodeURIComponent(kodiUri)}`;
-    }
-    return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
-}
-
-// --- FUNCIÓN: GENERAR IMAGEN VIRTUAL CUADRADA ---
-function generateFallbackImage(text) {
-    // Cortamos el texto si es muy largo para que no se salga del cuadro
-    let shortText = text.length > 18 ? text.substring(0, 18) + '...' : text;
-    
-    // Generamos un SVG cuadrado (400x400) que encaja perfecto
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-        <rect width="400" height="400" fill="#2b2b36"/>
-        <text x="50%" y="50%" fill="#55c7c2" font-size="32" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle" font-weight="bold">${shortText}</text>
-    </svg>`;
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-// --- FUNCIÓN: BUSCAR PÓSTER REAL EN INTERNET (CON BYPASS DE CORS) ---
-async function getMoviePoster(title) {
-    // Limpiamos el título a lo bruto: quitamos extensión, años (1999), calidades [1080p], etc.
-    let cleanTitle = title.replace(/\.[^/.]+$/, "") // Quita .mkv
-                        .replace(/\(.*?\)/g, '')    // Quita (1999)
-                        .replace(/\[.*?\]/g, '')    // Quita [1080p]
-                        .replace(/(1080p|720p|4k|bluray|bdrip|dvdrip|hdtv|web-dl)/gi, '') // Quita palabras técnicas
-                        .replace(/_/g, ' ')         // Quita guiones bajos
-                        .trim();
-    
-    let cache = {};
-    try {
-        cache = JSON.parse(localStorage.getItem('kodi_movie_posters')) || {};
-    } catch (e) {}
-
-    if (cache[cleanTitle]) return cache[cleanTitle]; 
-
-    try {
-        // 1. Preparamos la URL de búsqueda de Apple
-        const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`;
-        
-        // 2. Usamos un proxy público para evitar el bloqueo CORS de la tablet
-        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(itunesUrl)}`;
-        
-        let res = await fetch(proxyUrl);
-        let data = await res.json();
-        
-        if (data.resultCount > 0 && data.results[0].artworkUrl100) {
-            // 3. Obtenemos la imagen en alta resolución
-            let imgUrl = data.results[0].artworkUrl100.replace('100x100bb', '600x600bb');
-            
-            cache[cleanTitle] = imgUrl;
-            localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); 
-            return imgUrl;
-        }
-    } catch (e) {
-        console.log("No se pudo conectar al proxy para: " + cleanTitle);
-    }
-    return null; // Si falla, se queda la imagen virtual
-}
-
-async function sendKodiCommand(method, params = {}, returnData = false) {
-    try {
-        const response = await fetch(KODI_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ jsonrpc: '2.0', method: method, params: params, id: 1 })
-        });
-        const data = await response.json();
-        if (data.error) return null;
-        if (returnData) return data.result;
-    } catch (error) {
-        console.error('Error de red:', error);
-    }
-    return null;
-}
-
-// --- FUNCIÓN: MOSTRAR TÍTULO ---
-async function updateMediaTitle() {
-    try {
-        const responsePlayers = await fetch(KODI_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ jsonrpc: '2.0', method: 'Player.GetActivePlayers', id: 2 })
-        });
-        const dataPlayers = await responsePlayers.json();
-
-        if (dataPlayers.result && dataPlayers.result.length > 0) {
-            const playerId = dataPlayers.result[0].playerid;
-            const responseItem = await fetch(KODI_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    jsonrpc: '2.0', method: 'Player.GetItem',
-                    params: { playerid: playerId, properties: ['title', 'showtitle'] }, id: 3
-                })
-            });
-            const dataItem = await responseItem.json();
-            if (dataItem.result && dataItem.result.item) {
-                const item = dataItem.result.item;
-                let title = item.title || item.label || "Reproduciendo";
-                if (item.showtitle) title = item.showtitle + " - " + title;
-                document.getElementById('media-title').innerText = cleanLabel(title);
+    xhrGeo.onreadystatechange = function() {
+        if (xhrGeo.readyState === 4) {
+            if (xhrGeo.status === 200) {
+                try {
+                    var geoData = JSON.parse(xhrGeo.responseText);
+                    LAT = geoData.latitude;
+                    LON = geoData.longitude;
+                    console.log("Ubicación detectada: Lat " + LAT + ", Lon " + LON);
+                } catch (e) {
+                    console.error("Error al leer la ubicación, usando Madrid por defecto.");
+                }
+            } else {
+                console.error("Error de red al buscar IP, usando Madrid por defecto.");
             }
-        } else {
-            document.getElementById('media-title').innerText = "Kodi";
+            
+            // Una vez tenemos las coordenadas, pedimos el clima por primera vez
+            fetchWeather(); 
         }
-    } catch (error) {}
-}
-setInterval(updateMediaTitle, 2000);
-updateMediaTitle();
-
-// --- MANEJADOR DE BOTONES DEL MANDO ---
-document.querySelectorAll('button[data-action]').forEach(button => {
-    button.addEventListener('click', () => {
-        const action = button.dataset.action;
-        let method = '';
-        let params = {};
-        switch (action) {
-            case 'Up': method = 'Input.Up'; break;
-            case 'Down': method = 'Input.Down'; break;
-            case 'Left': method = 'Input.Left'; break;
-            case 'Right': method = 'Input.Right'; break;
-            case 'Select': method = 'Input.Select'; break; 
-            case 'Back': method = 'Input.Back'; break;
-            case 'Home': method = 'Input.Home'; break;
-            case 'Info': method = 'Input.Info'; break;
-            case 'Stop': method = 'Player.Stop'; params = { playerid: 1 }; break;
-            case 'VolumeUp': method = 'Application.SetVolume'; params = { volume: 'increment' }; break;
-            case 'VolumeDown': method = 'Application.SetVolume'; params = { volume: 'decrement' }; break;
-            case 'Mute': method = 'Application.SetMute'; params = { mute: 'toggle' }; break;
-            case 'Power': method = 'System.Shutdown'; break;
-            default: return;
-        }
-        sendKodiCommand(method, params);
-    });
-});
-
-// =========================================
-// LÓGICA DE LIVE TV (IPTV)
-// =========================================
-const tvOverlay = document.getElementById('tv-overlay');
-const tvGroups = document.getElementById('tv-groups');
-const tvChannels = document.getElementById('tv-channels');
-
-document.getElementById('btn-livetv').addEventListener('click', () => {
-    tvOverlay.classList.remove('hidden');
-    loadChannelGroups();
-});
-
-document.getElementById('close-tv').addEventListener('click', () => {
-    tvOverlay.classList.add('hidden');
-});
-
-async function loadChannelGroups() {
-    tvGroups.innerHTML = '<span style="color:white;">Cargando grupos...</span>';
-    tvChannels.innerHTML = '';
-    const groups = await sendKodiCommand('PVR.GetChannelGroups', { channeltype: 'tv' }, true);
-    
-    if (groups && groups.channelgroups) {
-        tvGroups.innerHTML = '';
-        groups.channelgroups.forEach(group => {
-            const btn = document.createElement('button');
-            btn.className = 'group-btn';
-            btn.innerText = cleanLabel(group.label);
-            btn.onclick = () => {
-                document.querySelectorAll('.group-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                loadChannels(group.channelgroupid);
-            };
-            tvGroups.appendChild(btn);
-        });
-        if (groups.channelgroups.length > 0) tvGroups.firstChild.click();
-    } else {
-        tvGroups.innerHTML = '<span style="color:white;">No hay grupos IPTV configurados.</span>';
-    }
+    };
+    xhrGeo.send();
 }
 
-async function loadChannels(groupId) {
-    tvChannels.innerHTML = '<span style="color:white;">Cargando canales...</span>';
-    const channels = await sendKodiCommand('PVR.GetChannels', { channelgroupid: groupId, properties: ['thumbnail', 'icon'] }, true);
-    
-    if (channels && channels.channels) {
-        tvChannels.innerHTML = '';
-        channels.channels.forEach(channel => {
-            const btn = document.createElement('button');
-            btn.className = 'channel-btn';
-            
-            const rawImg = channel.icon || channel.thumbnail;
-            const imgUrl = getKodiImageUrl(rawImg);
-            let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
-            
-            btn.innerHTML = `${imgHtml} <span>${cleanLabel(channel.label)}</span>`; 
-            btn.onclick = () => {
-                sendKodiCommand('Player.Open', { item: { channelid: channel.channelid } });
-                tvOverlay.classList.add('hidden');
-            };
-            tvChannels.appendChild(btn);
-        });
-    } else {
-        tvChannels.innerHTML = '<span style="color:white;">No se encontraron canales.</span>';
-    }
-}
+// 2. Función para pedir el clima (usando las coordenadas actuales)
+function fetchWeather() {
+    var apiUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON + 
+                 '&current_weather=true&daily=temperature_2m_max,temperature_2m_min&hourly=apparent_temperature,relativehumidity_2m&timezone=auto';
 
-// =========================================
-// LÓGICA DE YOUTUBE
-// =========================================
-const ytOverlay = document.getElementById('yt-overlay');
-const ytItems = document.getElementById('yt-items');
-const ytBack = document.getElementById('yt-back');
-const ytTitle = document.getElementById('yt-title');
-let ytHistory = [];
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', apiUrl, true);
 
-document.getElementById('btn-youtube').addEventListener('click', () => {
-    ytOverlay.classList.remove('hidden');
-    ytHistory = [];
-    loadYoutube('plugin://plugin.video.youtube/', 'YouTube');
-});
-
-document.getElementById('close-yt').addEventListener('click', () => {
-    ytOverlay.classList.add('hidden');
-});
-
-ytBack.addEventListener('click', () => {
-    if (ytHistory.length > 1) {
-        ytHistory.pop();
-        const prev = ytHistory.pop();
-        loadYoutube(prev.path, prev.title);
-    }
-});
-
-async function loadYoutube(path, title) {
-    ytTitle.innerText = cleanLabel(title);
-    ytItems.innerHTML = '<span style="color:white;">Cargando...</span>';
-
-    if (ytHistory.length === 0 || ytHistory[ytHistory.length-1].path !== path) {
-        ytHistory.push({ path: path, title: title });
-    }
-
-    if (ytHistory.length > 1) { ytBack.classList.remove('hidden'); } else { ytBack.classList.add('hidden'); }
-
-    const result = await sendKodiCommand('Files.GetDirectory', {
-        directory: path,
-        media: 'video',
-        properties: ['title', 'thumbnail']
-    }, true);
-
-    if (result && result.files) {
-        ytItems.innerHTML = '';
-        result.files.forEach(item => {
-            const btn = document.createElement('button');
-            btn.className = 'channel-btn';
-            
-            const imgUrl = getKodiImageUrl(item.thumbnail);
-            let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
-            let cleanTitle = cleanLabel(item.label);
-            btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
-            
-            btn.onclick = () => {
-                if (cleanTitle.toLowerCase().includes('nueva búsqueda') || cleanTitle.toLowerCase().includes('new search')) {
-                    loadYoutube(item.file, item.label);
-                    setTimeout(() => {
-                        const hiddenInput = document.getElementById('hidden-search');
-                        hiddenInput.value = ''; 
-                        hiddenInput.focus();    
-                    }, 600);
-                    return;
+    xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+            if (xhr.status === 200) {
+                try {
+                    var data = JSON.parse(xhr.responseText);
+                    updateUI(data);
+                } catch (e) {
+                    console.error("Error al procesar los datos JSON", e);
                 }
-
-                if (item.isFolder === false || item.filetype === 'file') {
-                    sendKodiCommand('Player.Open', { item: { file: item.file } });
-                    ytOverlay.classList.add('hidden');
-                } else {
-                    loadYoutube(item.file, item.label);
-                }
-            };
-            ytItems.appendChild(btn);
-        });
-    } else {
-        ytItems.innerHTML = '<span style="color:white;">No hay resultados o error al cargar.</span>';
-    }
-}
-
-// =========================================
-// LÓGICA DE TECLADO EN TIEMPO REAL (TABLET -> TV)
-// =========================================
-const hiddenSearch = document.getElementById('hidden-search');
-
-hiddenSearch.addEventListener('input', (e) => {
-    sendKodiCommand('Input.SendText', { text: e.target.value, done: false });
-});
-
-hiddenSearch.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-        const query = e.target.value;
-        if (!query) return;
-
-        sendKodiCommand('Input.SendText', { text: query, done: true });
-        hiddenSearch.blur(); 
-
-        setTimeout(() => {
-            sendKodiCommand('Input.Select');
-
-            setTimeout(() => {
-                if (ytHistory.length > 0) {
-                    const currentPath = ytHistory[ytHistory.length - 1].path;
-                    loadYoutube(currentPath, 'Resultados de búsqueda');
-                }
-            }, 1500);
-            
-        }, 1000);
-    }
-});
-
-// =========================================
-// LÓGICA DE ARCHIVOS LOCALES (PELÍCULAS)
-// =========================================
-const localOverlay = document.getElementById('local-overlay');
-const localItems = document.getElementById('local-items');
-const localBack = document.getElementById('local-back');
-const localTitle = document.getElementById('local-title');
-let localHistory = [];
-
-const LOCAL_PATH = '[UPDATE]'; 
-
-document.getElementById('btn-local').addEventListener('click', () => {
-    localOverlay.classList.remove('hidden');
-    localHistory = [];
-    loadLocalFiles(LOCAL_PATH, 'Películas');
-});
-
-document.getElementById('close-local').addEventListener('click', () => {
-    localOverlay.classList.add('hidden');
-});
-
-localBack.addEventListener('click', () => {
-    if (localHistory.length > 1) {
-        localHistory.pop();
-        const prev = localHistory.pop();
-        loadLocalFiles(prev.path, prev.title);
-    }
-});
-
-async function loadLocalFiles(path, title) {
-    localTitle.innerText = cleanLabel(title);
-    localItems.innerHTML = '<span style="color:white;">Cargando...</span>';
-
-    if (localHistory.length === 0 || localHistory[localHistory.length-1].path !== path) {
-        localHistory.push({ path: path, title: title });
-    }
-
-    if (localHistory.length > 1) { localBack.classList.remove('hidden'); } else { localBack.classList.add('hidden'); }
-
-    const result = await sendKodiCommand('Files.GetDirectory', {
-        directory: path,
-        media: 'video',
-        properties: ['title', 'thumbnail']
-    }, true);
-
-    if (result && result.files) {
-        localItems.innerHTML = '';
-        result.files.forEach(item => {
-            const btn = document.createElement('button');
-            btn.className = 'channel-btn';
-            
-            let rawTitle = cleanLabel(item.label);
-            let cleanTitle = rawTitle.replace(/\.[^/.]+$/, ""); 
-            
-            let fallbackUrl = generateFallbackImage(cleanTitle);
-            
-            // Nota: Quitamos el style="object-fit: contain;" y dejamos que el CSS lo ajuste
-            btn.innerHTML = `<img src="${fallbackUrl}" loading="lazy"> <span>${rawTitle}</span>`;
-            
-            if (item.isFolder === false) {
-                getMoviePoster(cleanTitle).then(realPosterUrl => {
-                    if (realPosterUrl) {
-                        let imgEl = btn.querySelector('img');
-                        if (imgEl) imgEl.src = realPosterUrl; 
-                    }
-                });
+            } else {
+                console.error("Error HTTP en la petición del clima: " + xhr.status);
             }
-
-            btn.onclick = () => {
-                if (item.isFolder === true || item.filetype === 'directory') {
-                    loadLocalFiles(item.file, item.label);
-                } else {
-                    sendKodiCommand('Player.Open', { item: { file: item.file } });
-                    localOverlay.classList.add('hidden');
-                }
-            };
-            localItems.appendChild(btn);
-        });
-    } else {
-        localItems.innerHTML = '<span style="color:white;">No se encontraron archivos o la ruta no es accesible.</span>';
-    }
+        }
+    };
+    xhr.send();
 }
+
+// 3. Función para pintar los datos en el HTML
+function updateUI(data) {
+    var current = data.current_weather;
+    var daily = data.daily;
+    var hourly = data.hourly;
+
+    var now = new Date();
+    var timeString = now.getFullYear() + '-' + 
+                     padZero(now.getMonth() + 1) + '-' + 
+                     padZero(now.getDate()) + 'T' + 
+                     padZero(now.getHours()) + ':00';
+    
+    var index = hourly.time.indexOf(timeString);
+    if (index === -1) index = 0;
+
+    var temp = Math.round(current.temperature);
+    var apparent = Math.round(hourly.apparent_temperature[index]);
+    var humidity = hourly.relativehumidity_2m[index];
+    var minTemp = Math.round(daily.temperature_2m_min[0]);
+    var maxTemp = Math.round(daily.temperature_2m_max[0]);
+    var windSpeed = Math.round(current.windspeed);
+    var windDegrees = current.winddirection;
+    var windDir = getWindDirection(windDegrees);
+
+    document.getElementById('temp').innerHTML = temp + '<span class="degree">°</span>';
+    
+    document.getElementById('apparent-temp').innerHTML = 
+        'Sen. térmica <span class="apparent-val">' + apparent + '</span><span class="degree-small">°</span>';
+    
+    document.getElementById('details-row1').innerHTML = 
+        'Humedad <span class="value-highlight">' + humidity + '%</span> • ' +
+        'Bajo <span class="value-highlight">' + minTemp + '°</span> - ' +
+        'Alto <span class="value-highlight">' + maxTemp + '°</span>';
+    
+    document.getElementById('details-row2').innerHTML = 
+        'Viento desde <span class="value-highlight">' + windDir + '</span> ' +
+        'hasta <span class="value-highlight">' + windSpeed + '</span> km/h';
+
+    var code = current.weathercode;
+    var icon = '?';
+    if (code === 0) { icon = '☀'; }
+    else if (code >= 1 && code <= 3) { icon = '☁'; }
+    else if (code >= 45 && code <= 48) { icon = '≡'; }
+    else if (code >= 51 && code <= 67) { icon = '☂'; }
+    else if (code >= 71 && code <= 77) { icon = '❄'; }
+    else if (code >= 80 && code <= 82) { icon = '☂'; }
+    else if (code >= 95 && code <= 99) { icon = '⚡'; }
+    
+    document.getElementById('icon').innerHTML = icon;
+}
+
+function padZero(num) {
+    return num < 10 ? '0' + num : num;
+}
+
+function getWindDirection(degrees) {
+    var directions = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+    var index = Math.round(degrees / 45) % 8;
+    return directions[index];
+}
+
+// 4. Inicialización
+window.onload = function() {
+    // 1º Detectamos la IP y pedimos el clima por primera vez
+    getLocationByIP(); 
+    
+    // 2º Cada 15 minutos pedimos el clima de nuevo (sin volver a preguntar la IP)
+    setInterval(fetchWeather, 900000);
+};

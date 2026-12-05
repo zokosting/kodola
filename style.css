@@ -2,344 +2,74 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    user-select: none;
-    -webkit-tap-highlight-color: transparent;
 }
 
-html, body {
-    width: 100vw;
+body {
+    background-color: #000000;
+    color: #FFFFFF;
+    font-family: Arial, Helvetica, sans-serif;
     height: 100vh;
     overflow: hidden;
-    background-color: #2b2b36;
-    font-family: sans-serif;
-    display: flex;
-    flex-direction: column;
 }
 
-/* --- BARRA SUPERIOR --- */
-.top-bar {
-    position: fixed; 
-    top: 0;        
-    left: 0;
-    width: 100%;
-    height: 22%; 
-    background-color: #55c7c2;
-    display: flex;
-    align-items: flex-end;
-    padding-left: 4vw;
-    padding-bottom: 2vh;   
-    z-index: 10;
-    box-shadow: inset 0 -1vmin 3vmin rgba(0,0,0,0.4); 
+#weather-panel {
+    position: absolute;
+    top: 100px;
+    left: 40px;
 }
 
-.title-wrapper {
+.main-row {
     display: flex;
     align-items: center;
-    gap: 2vmin;
-    max-width: 75%;
 }
 
-.kodi-icon {
-    width: 7vmin;
-    height: 7vmin;
-    fill: none;
-    stroke: white;
-    stroke-width: 6px;
-    flex-shrink: 0;
+#icon {
+    font-size: 95px;
+    line-height: 0.8;
+    margin-right: 15px;
+    text-shadow: 0 0 2px #FFF;
 }
 
-#media-title {
-    color: white;
-    font-size: 5vmin;
-    font-weight: normal;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* --- CONTENEDOR PRINCIPAL --- */
-.remote-container {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    flex-grow: 1;
-    padding: 0 10vw 4vh 10vw;
-}
-
-/* --- BOTONES DE ACCIÓN (TV, YOUTUBE, PELÍCULAS) --- */
-.action-buttons {
-    display: flex;
-    justify-content: space-between;
-    width: 100%;
-    margin-bottom: 7vmin;
-    gap: 1.5vmin;
-}
-
-.btn-action {
-    flex: 1; 
-    height: 8vmin;
-    background-color: #444;
-    color: white;
-    border: none;
-    border-radius: 2.5vmin;
-    font-size: 2.8vmin; 
-    font-weight: bold;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 1vmin; 
-    cursor: pointer;
-    box-shadow: 0 1vmin 9vmin rgba(0,0,0,0.2);
-    transition: transform 0.1s, filter 0.1s;
-    padding: 0 1vmin; 
-}
-
-.btn-action svg {
-    width: 4.5vmin;
-    height: 4.5vmin;
-    fill: currentColor;
-    flex-shrink: 0; 
-}
-
-.btn-action:active {
-    transform: scale(0.95);
-    filter: brightness(0.8);
-}
-
-/* --- CUADRÍCULAS --- */
-.nav-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-    row-gap: 3vmin; 
-    place-items: center;
-    width: 90%;
-    margin-bottom: 3vmin;
-    align-self: center;
-}
-
-.audio-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    place-items: center;
-    width: 90%;
-    align-self: center;
-}
-
-/* --- BOTONES --- */
-.btn-square {
-    width: 15.3vmin; 
-    height: 15.3vmin; 
-    border-radius: 2.5vmin; 
-    border: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 1vmin 2vmin rgba(0,0,0,0.2);
-    transition: transform 0.1s, filter 0.1s;
-    cursor: pointer;
-    padding: 0;
-    margin-bottom: 3vmin; 
-}
-
-.btn-square svg {
-    width: 55%;
-    height: 55%;
-    fill: currentColor;
-}
-
-.btn-square span {
-    font-size: 6vmin; 
-    font-weight: bold;
+#temp {
+    font-size: 85px;
     line-height: 1;
-    display: block;
+    letter-spacing: -2px;
+    color: #FFFFFF;
 }
 
-/* Botón de apagar */
-.power {
-    position: absolute; 
-    right: 4vw;
-    bottom: 0;       
-    transform: translateY(50%); 
-    width: 15.3vmin; 
-    height: 15.3vmin; 
-    background-color: #f3694c;
-    color: white;
-    border-radius: 2.5vmin;
+.degree {
+    font-size: 55px;
+    vertical-align: top;
+    line-height: 1;
 }
 
-.power svg {
-    width: 55%; 
-    height: 55%;
+/* "Sen. térmica" en gris específico, el número en blanco */
+#apparent-temp {
+    font-size: 30px;
+    color: #7d7d7e; 
+    margin-top: 5px;
+    margin-bottom: 8px;
 }
 
-.btn-square:active {
-    transform: scale(0.92);
-    filter: brightness(0.8);
+.apparent-val {
+    color: #FFFFFF;
 }
 
-.power:active {
-    transform: translateY(50%) scale(0.92);
-    filter: brightness(0.8);
+.degree-small {
+    font-size: 24px;
+    vertical-align: top;
+    color: #FFFFFF;
 }
 
-/* --- COLORES --- */
-.gray { background-color: #e0e0e0; color: #333; }
-.blue { background-color: #00aecf; color: white; }
-.orange { background-color: #7a5adc; color: white; }
-.orange span { font-size: 4.25vmin; } 
-.dark { background-color: #333; color: #e0e0e0; margin-bottom: 6vmin; }
-
-/* =========================================
-   VENTANAS EMERGENTES
-   ========================================= */
-.hidden { display: none !important; }
-
-#tv-overlay, #yt-overlay, #local-overlay {
-    position: fixed;
-    top: 0; left: 0;
-    width: 100vw; height: 100vh;
-    background-color: #1a1a22;
-    z-index: 100;
-    display: flex;
-    flex-direction: column;
-    padding: 3vh 4vw;
+/* Texto base de las líneas inferiores en gris oscuro */
+#details-row1, #details-row2 {
+    font-size: 16px;
+    color: #434344; 
+    margin-bottom: 4px;
+    font-weight: 500;
 }
 
-.overlay-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    color: white;
-    font-size: 5vmin;
-    font-weight: bold;
-    margin-bottom: 3vh;
-    border-bottom: 2px solid #333;
-    padding-bottom: 2vh;
-}
-
-#yt-back, #local-back {
-    background-color: #444;
-    color: white;
-    border: none;
-    border-radius: 2vmin;
-    padding: 1vmin 3vmin;
-    font-size: 3.5vmin;
-    cursor: pointer;
-}
-
-#close-tv, #close-yt, #close-local {
-    background-color: #f3694c;
-    color: white;
-    border: none;
-    border-radius: 2vmin;
-    padding: 1vmin 3vmin;
-    font-size: 4vmin;
-    cursor: pointer;
-}
-
-#tv-groups {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2vmin;
-    margin-bottom: 3vh;
-}
-
-.group-btn {
-    background-color: #333;
-    color: #e0e0e0;
-    border: none;
-    border-radius: 2vmin;
-    padding: 1.5vmin 4vmin;
-    font-size: 3vmin;
-    cursor: pointer;
-    transition: background 0.2s;
-}
-
-.group-btn.active {
-    background-color: #00aecf; 
-    color: white;
-    font-weight: bold;
-}
-
-/* --- LISTA DE CANALES TV --- */
-#tv-channels {
-    flex-grow: 1;
-    overflow-y: auto;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(25vw, 1fr));
-    gap: 2vmin;
-    align-content: start;
-}
-
-#tv-channels .channel-btn {
-    background-color: #2b2b36; 
-    color: white;
-    border: 1px solid #444; 
-    border-radius: 2vmin;
-    padding: 2vmin;
-    font-size: 3vmin;
-    text-align: left;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 2vmin;
-}
-
-#tv-channels .channel-btn img {
-    width: 6vmin;
-    height: 6vmin;
-    object-fit: contain;
-    background-color: #111;
-    border-radius: 1vmin;
-}
-
-/* --- LISTA YOUTUBE y PELÍCULAS --- */
-#yt-items, #local-items {
-    flex-grow: 1;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 2vmin;
-}
-
-#yt-items .channel-btn, #local-items .channel-btn {
-    width: 100%;
-    background-color: #2b2b36;
-    color: white;
-    border: 1px solid #444;
-    border-radius: 2vmin;
-    padding: 2vmin;
-    font-size: 4vmin;
-    text-align: left;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 3vmin;
-}
-
-#yt-items .channel-btn img, #local-items .channel-btn img {
-    width: 12vmin;
-    height: 12vmin;
-    object-fit: cover;
-    background-color: #111;
-    border-radius: 1vmin;
-}
-
-.channel-btn:active {
-    background-color: #444;
-}
-
-/* Campo de texto invisible para abrir el teclado de la tablet */
-#hidden-search {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: 1px;
-    opacity: 0.01;
-    z-index: -1;
-    border: none;
-    outline: none;
-    background: transparent;
+/* Resaltado de números y dirección del viento */
+.value-highlight {
+    color: #7d7d7e;
 }
