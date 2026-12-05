@@ -59,7 +59,7 @@ function updateUI(data) {
     document.getElementById('temp').innerHTML = temp + '<span class="degree">°</span>';
     document.getElementById('apparent-temp').innerHTML = 'Sensación t. <span class="apparent-val">' + apparent + '</span><span class="degree-small">°</span>';
     document.getElementById('details-row1').innerHTML = 'Humedad <span class="value-highlight">' + humidity + '%</span> • Bajo <span class="value-highlight">' + minTemp + '°</span> - Alto <span class="value-highlight">' + maxTemp + '°</span>';
-    document.getElementById('details-row2').innerHTML = 'Viento desde <span class="value-highlight">' + windDir + '</span> hasta <span class="value-highlight">' + windSpeed + '</span>km/h';
+    document.getElementById('details-row2').innerHTML = 'Viento desde <span class="wind-highlight">' + windDir + '</span> hasta <span class="wind-highlight">' + windSpeed + '</span> km/h';
 
     // --- NUEVO SISTEMA DE ICONOS SVG (Escalados al 175% -> 166px) ---
     var code = current.weathercode;
@@ -71,7 +71,7 @@ function updateUI(data) {
     } 
     // Icono de Nube (Códigos 1,2,3,45,48)
     else if ((code >= 1 && code <= 3) || (code >= 45 && code <= 48)) {
-        svgIcon = '<svg width="166" height="166" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>';
+        svgIcon = '<svg width="166" height="166" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(24, 0) scale(-1, 1)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>';
     } 
     // Icono de Lluvia (Códigos 51 a 67, 80 a 82)
     else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
@@ -93,6 +93,14 @@ function updateUI(data) {
     document.getElementById('icon').innerHTML = svgIcon;
 }
 
+function updateDate() {
+    var days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    var months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    var now = new Date();
+    var formattedDate = days[now.getDay()] + ', ' + now.getDate() + ' de ' + months[now.getMonth()] + ' de ' + now.getFullYear();
+    document.getElementById('date-display').textContent = formattedDate;
+}
+
 function padZero(num) { return num < 10 ? '0' + num : num; }
 function getWindDirection(degrees) {
     var directions = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
@@ -100,6 +108,8 @@ function getWindDirection(degrees) {
 }
 
 window.onload = function() {
+    updateDate();
     getLocationByIP(); 
+    setInterval(updateDate, 60000);
     setInterval(fetchWeather, 900000);
 };

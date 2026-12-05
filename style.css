@@ -14,8 +14,8 @@ body {
 
 #weather-panel {
     position: absolute;
-    top: 175px;
-    left: 70px;
+    top: 40px;
+    left: 40px;
 }
 
 .main-row {
@@ -72,4 +72,19 @@ body {
 /* Resaltado de números y dirección del viento */
 .value-highlight {
     color: #7d7d7e;
+}
+
+.wind-highlight {
+    color: #FFFFFF;
+}
+
+/* Fecha en extremo inferior derecho */
+#date-display {
+    position: absolute;
+    bottom: 20px;
+    right: 40px;
+    font-size: 35px;
+    color: #7d7d7e;
+    font-weight: 500;
+    text-align: right;
 }
