@@ -21,6 +21,7 @@ body {
 .main-row {
     display: flex;
     align-items: center;
+    justify-content: space-between;
 }
 
 #icon {
@@ -43,7 +44,12 @@ body {
     line-height: 1;
 }
 
-/* "Sen. térmica" en gris específico, el número en blanco */
+#apparent-temp, #details-row1, #details-row2 {
+    text-align: justify;
+    text-align-last: justify;
+    -moz-text-align-last: justify;
+}
+
 #apparent-temp {
     font-size: 52.5px;
     color: #7d7d7e; 
@@ -60,7 +66,6 @@ body {
     color: #FFFFFF;
 }
 
-/* Texto base de las líneas inferiores en gris oscuro */
 #details-row1, #details-row2 {
     font-size: 28px;
     color: #434344; 
@@ -69,7 +74,6 @@ body {
     margin-top: 7px;
 }
 
-/* Resaltado de números y dirección del viento */
 .value-highlight {
     color: #7d7d7e;
 }
@@ -78,11 +82,10 @@ body {
     color: #FFFFFF;
 }
 
-/* Recuadro discreto superior derecho para Zoko */
 #zoko-panel {
     position: absolute;
     top: 40px;
-    right: 40px;
+    right: 30px;
     max-width: 46%;
     max-height: 55vh;
     overflow: hidden;
@@ -97,6 +100,17 @@ body {
     text-align: left;
 }
 
+#zoko-panel.overflowing::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 80px;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0), #000000);
+    pointer-events: none;
+}
+
 #zoko-panel strong {
     display: block;
     margin-bottom: 36px;
@@ -104,7 +118,6 @@ body {
     font-weight: 700;
 }
 
-/* Widget acceso rápido Kodi abajo a la izquierda */
 #kodi-panel {
     position: absolute;
     bottom: 10px;
@@ -143,13 +156,85 @@ body {
     color: #b8b8ba;
 }
 
-/* Fecha en extremo inferior derecho */
 #date-display {
     position: absolute;
     bottom: 10px;
-    right: 20px;
-    font-size: 30px;
+    right: 15px;
+    font-size: 32px;
     color: #7d7d7e;
     font-weight: 500;
     text-align: right;
 }
+
+#kodi-setup {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    background-color: rgba(0, 0, 0, 0.94);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+}
+
+.setup-box {
+    width: 420px;
+    max-width: 92%;
+    max-height: 96vh;
+    overflow-y: auto;
+    padding: 20px;
+    border: 1px solid #242426;
+    border-radius: 10px;
+    color: #7d7d7e;
+}
+
+.setup-box h2 {
+    font-size: 24px;
+    color: #b8b8ba;
+    margin-bottom: 14px;
+}
+
+.setup-box label {
+    display: block;
+    font-size: 16px;
+    margin-bottom: 10px;
+}
+
+.setup-box input {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    height: 42px;
+    padding: 0 10px;
+    border: 1px solid #242426;
+    border-radius: 8px;
+    background-color: #000000;
+    color: #FFFFFF;
+    font-size: 18px;
+}
+
+.setup-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.setup-buttons button {
+    flex: 1;
+    height: 44px;
+    border: 1px solid #242426;
+    border-radius: 8px;
+    background-color: transparent;
+    color: #b8b8ba;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.setup-buttons button:active {
+    color: #FFFFFF;
+    border-color: #7d7d7e;
+}
+

@@ -3,11 +3,11 @@ var LAT = 40.4168;
 var LON = -3.7038;
 var ZOKO_JSON_URL = 'https://zokosting.github.io/Zoko/random_url.json';
 
-// Configuración de Kodi
-var KODI_IP = '192.168.1.136';
-var KODI_PORT = '8080';
-var KODI_URL = 'http://' + KODI_IP + ':' + KODI_PORT + '/jsonrpc';
-var KODI_PACKAGE = 'org.xbmc.kodi';
+// Configuración de Kodi se introduce en la propia
+// tableta (pulsando el botón "Kodi" ~1 segundo)
+var YATSE_PACKAGE = 'org.leetzone.android.yatsewidgetfree';
+var KODI_STORAGE_KEY = 'kodiConfigWs';
+var KODI_DEFAULT_WS_PORT = '9090';
 
 function getLocationByIP() {
     var xhrGeo = new XMLHttpRequest();
@@ -72,11 +72,10 @@ function updateUI(data) {
     var windDir = getWindDirection(windDegrees);
 
     document.getElementById('temp').innerHTML = temp + '<span class="degree">°</span>';
-    document.getElementById('apparent-temp').innerHTML = 'Sensación t. <span class="apparent-val">' + apparent + '</span><span class="degree-small">°</span>';
+    document.getElementById('apparent-temp').innerHTML = 'Sensación térm. <span class="apparent-val">' + apparent + '</span><span class="degree-small">°</span>';
     document.getElementById('details-row1').innerHTML = 'Humedad <span class="value-highlight">' + humidity + '%</span> • Bajo <span class="value-highlight">' + minTemp + '°</span> - Alto <span class="value-highlight">' + maxTemp + '°</span>';
-    document.getElementById('details-row2').innerHTML = 'Viento desde <span class="wind-highlight">' + windDir + '</span> hasta <span class="wind-highlight">' + windSpeed + '</span> km/h';
+    document.getElementById('details-row2').innerHTML = 'Viento desde <span class="wind-highlight">' + windDir + '</span> de hasta <span class="wind-highlight">' + windSpeed + '</span> km/h';
 
-    // --- NUEVO SISTEMA DE ICONOS SVG (Escalados al 175% -> 166px) ---
     var code = current.weathercode;
     var svgIcon = '';
     
@@ -109,43 +108,137 @@ function updateUI(data) {
     syncKodiPanelWidth();
 }
 
+function loadKodiConfig() {
+    try {
+        var raw = localStorage.getItem(KODI_STORAGE_KEY);
+        if (!raw) return null;
+        var cfg = JSON.parse(raw);
+        if (cfg && cfg.ip) return cfg;
+    } catch (e) {}
+    return null;
+}
+
+function saveKodiConfig(cfg) {
+    try {
+        localStorage.setItem(KODI_STORAGE_KEY, JSON.stringify(cfg));
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+function clearKodiConfig() {
+    try { localStorage.removeItem(KODI_STORAGE_KEY); } catch (e) {}
+}
+
+function sendKodiRpc(method, params) {
+    var cfg = loadKodiConfig();
+    if (!cfg) {
+        openKodiSetup();
+        return;
+    }
+
+    var address = cfg.ip + ':' + (cfg.port || KODI_DEFAULT_WS_PORT);
+    var payload = JSON.stringify({
+        jsonrpc: '2.0',
+        method: method,
+        params: params || {},
+        id: 1
+    });
+
+    var ws;
+    try {
+        ws = new WebSocket('ws://' + address + '/jsonrpc');
+    } catch (e) {
+        console.error('Error al conectar con Kodi:', e);
+        return;
+    }
+
+    var timer = setTimeout(function() {
+        try { ws.close(); } catch (e) {}
+    }, 4000);
+
+    function done() {
+        clearTimeout(timer);
+        try { ws.close(); } catch (e) {}
+    }
+
+    ws.onopen = function() {
+        ws.send(payload);
+    };
+    ws.onmessage = function(ev) {
+        var msg;
+        try { msg = JSON.parse(ev.data); } catch (e) { return; }
+        if (msg.id !== 1) return; // ignorar notificaciones de Kodi
+        if (msg.error) console.error('Kodi rechazó el comando:', msg.error.message);
+        done();
+    };
+    ws.onerror = function() {
+        console.error('No se pudo conectar con Kodi en ' + address);
+        done();
+    };
+}
+
 function sendKodiVolume(direction) {
-    var xhr = new XMLHttpRequest();
-    xhr.open('POST', KODI_URL, true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-    xhr.send(JSON.stringify({
-        jsonrpc: '2.0',
-        method: 'Application.SetVolume',
-        params: { volume: direction },
-        id: 1
-    }));
+    sendKodiRpc('Application.SetVolume', { volume: direction });
 }
 
-function toggleKodiMute() {
-    var xhr = new XMLHttpRequest();
-    xhr.open('POST', KODI_URL, true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-    xhr.send(JSON.stringify({
-        jsonrpc: '2.0',
-        method: 'Application.SetMute',
-        params: { mute: 'toggle' },
-        id: 1
-    }));
+function openYatseApp() {
+    window.location.href = 'intent:#Intent;action=android.intent.action.MAIN;' +
+        'category=android.intent.category.LAUNCHER;package=' + YATSE_PACKAGE + ';end';
 }
 
-function openKodiApp() {
-    var intentUrl = 'intent://#Intent;package=' + KODI_PACKAGE + ';scheme=kodi;end';
-    window.location.href = intentUrl;
+function closeKodiSetup() {
+    var el = document.getElementById('kodi-setup');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+}
+
+function openKodiSetup() {
+    if (document.getElementById('kodi-setup')) return;
+    var cfg = loadKodiConfig() || { ip: '', port: KODI_DEFAULT_WS_PORT };
+
+    var overlay = document.createElement('div');
+    overlay.id = 'kodi-setup';
+    overlay.innerHTML =
+        '<div class="setup-box">' +
+            '<h2>Conexión con Kodi</h2>' +
+            '<label>IP de Kodi<input id="kodi-cfg-ip" type="text" autocomplete="off" placeholder="192.168.1.xxx"></label>' +
+            '<label>Puerto WebSocket (por defecto 9090)<input id="kodi-cfg-port" type="text" autocomplete="off"></label>' +
+            '<div class="setup-buttons">' +
+                '<button type="button" id="kodi-cfg-save">Guardar</button>' +
+                '<button type="button" id="kodi-cfg-cancel">Cancelar</button>' +
+                '<button type="button" id="kodi-cfg-clear">Borrar</button>' +
+            '</div>' +
+        '</div>';
+    document.body.appendChild(overlay);
+
+    document.getElementById('kodi-cfg-ip').value = cfg.ip || '';
+    document.getElementById('kodi-cfg-port').value = cfg.port || KODI_DEFAULT_WS_PORT;
+
+    document.getElementById('kodi-cfg-save').addEventListener('click', function() {
+        var ip = document.getElementById('kodi-cfg-ip').value.trim();
+        if (!ip) return;
+        saveKodiConfig({
+            ip: ip,
+            port: document.getElementById('kodi-cfg-port').value.trim() || KODI_DEFAULT_WS_PORT
+        });
+        closeKodiSetup();
+    });
+    document.getElementById('kodi-cfg-cancel').addEventListener('click', closeKodiSetup);
+    document.getElementById('kodi-cfg-clear').addEventListener('click', function() {
+        clearKodiConfig();
+        closeKodiSetup();
+    });
 }
 
 function initKodiWidget() {
-    var btnMute = document.getElementById('btn-kodi-mute');
-    var btnApp = document.getElementById('btn-kodi-open-app');
+    var btnDown = document.getElementById('btn-kodi-vol-down');
+    var btnApp = document.getElementById('btn-yatse-open-app');
     var btnUp = document.getElementById('btn-kodi-vol-up');
 
-    if (btnMute) {
-        btnMute.addEventListener('click', function() {
-            toggleKodiMute();
+    if (btnDown) {
+        btnDown.addEventListener('click', function() {
+            sendKodiVolume('decrement');
         });
     }
     if (btnUp) {
@@ -154,8 +247,29 @@ function initKodiWidget() {
         });
     }
     if (btnApp) {
+        var pressTimer = null;
+        var longPressed = false;
+        function startPress() {
+            longPressed = false;
+            clearTimeout(pressTimer);
+            pressTimer = setTimeout(function() {
+                longPressed = true;
+                openKodiSetup();
+            }, 900);
+        }
+        function endPress() { clearTimeout(pressTimer); }
+
+        btnApp.addEventListener('touchstart', startPress);
+        btnApp.addEventListener('touchend', endPress);
+        btnApp.addEventListener('touchmove', endPress);
+        btnApp.addEventListener('touchcancel', endPress);
+        btnApp.addEventListener('mousedown', startPress);
+        btnApp.addEventListener('mouseup', endPress);
+        btnApp.addEventListener('mouseleave', endPress);
+        btnApp.addEventListener('contextmenu', function(e) { e.preventDefault(); });
         btnApp.addEventListener('click', function() {
-            openKodiApp();
+            if (longPressed) { longPressed = false; return; }
+            openYatseApp();
         });
     }
 }
@@ -163,7 +277,17 @@ function initKodiWidget() {
 function hideZokoPanel() {
     var panel = document.getElementById('zoko-panel');
     panel.innerHTML = '';
+    panel.classList.remove('overflowing');
     panel.style.display = 'none';
+}
+
+function updateZokoFade() {
+    var panel = document.getElementById('zoko-panel');
+    if (!panel || panel.style.display === 'none') return;
+    panel.classList.remove('overflowing');
+    if (panel.scrollHeight > panel.clientHeight + 1) {
+        panel.classList.add('overflowing');
+    }
 }
 
 function isImageUrl(url) {
@@ -296,6 +420,7 @@ function fetchZokoHtml(targetUrl) {
                 panel.appendChild(document.createTextNode(bodyText));
             }
             panel.style.display = 'block';
+            updateZokoFade();
         }
     };
     xhrHtml.send();
@@ -314,6 +439,8 @@ function getWindDirection(degrees) {
     var directions = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
     return directions[Math.round(degrees / 45) % 8];
 }
+
+window.addEventListener('resize', updateZokoFade);
 
 window.onload = function() {
     initKodiWidget();

@@ -14,10 +14,10 @@
         </div>
         
         <div id="apparent-temp">
-            Sensación t. <span class="apparent-val">--</span><span class="degree-small">°</span>
+            Sensación térm. <span class="apparent-val">--</span><span class="degree-small">°</span>
         </div>
         <div id="details-row1">Humedad --% • Bajo --° - Alto --°</div>
-        <div id="details-row2">Viento desde -- hasta -- km/h</div>
+        <div id="details-row2">Viento desde -- de hasta -- km/h</div>
     </div>
 
     <div id="right-panel"></div>
@@ -25,31 +25,44 @@
     <div id="zoko-panel" style="display: none;"></div>
 
     <div id="kodi-panel" aria-label="Acceso rápido a Kodi">
-        <button id="btn-kodi-mute" class="kodi-btn" type="button" title="Silenciar / Activar audio Kodi">Mute</button>
-        <button id="btn-kodi-open-app" class="kodi-btn kodi-btn-app" type="button" title="Abrir Kodi">Kodi</button>
+        <button id="btn-kodi-vol-down" class="kodi-btn" type="button" title="Bajar volumen Kodi">−</button>
+        <button id="btn-yatse-open-app" class="kodi-btn kodi-btn-app" type="button" title="Abrir mando Kodi">Abrir</button>
         <button id="btn-kodi-vol-up" class="kodi-btn" type="button" title="Subir volumen Kodi">+</button>
     </div>
 
     <div id="date-display">--</div>
 
 <script>
+    function isFullScreen() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+    }
+
     // Función para entrar en pantalla completa
     function goFullScreen() {
+        if (isFullScreen()) return;
         var elem = document.documentElement;
-        if (elem.requestFullscreen) {
-            elem.requestFullscreen();
-        } else if (elem.mozRequestFullScreen) { /* Firefox */
-            elem.mozRequestFullScreen();
-        } else if (elem.webkitRequestFullscreen) { /* Chrome, Safari y Opera */
-            elem.webkitRequestFullscreen();
+        var request = elem.requestFullscreen || elem.webkitRequestFullscreen || elem.mozRequestFullScreen;
+        if (request) {
+            var result = request.call(elem);
+            if (result && result.catch) result.catch(function() {});
         }
     }
+
     // Intenta entrar en pantalla completa al cargar la página
-    window.onload = function() {
-        goFullScreen();
-    };
-    // Si el navegador bloquea el automático, entra al tocar la pantalla
-    document.body.addEventListener('click', goFullScreen, { once: true });
+    window.addEventListener('load', goFullScreen);
+
+    // Pulsar en cualquier parte (salvo botones y el formulario de ajustes)
+    // vuelve a poner la pantalla completa si se ha salido de ella
+    function isInteractiveTarget(node) {
+        while (node && node !== document) {
+            if (node.tagName === 'BUTTON' || node.tagName === 'INPUT' || node.id === 'kodi-setup') return true;
+            node = node.parentNode;
+        }
+        return false;
+    }
+    document.addEventListener('click', function(e) {
+        if (!isInteractiveTarget(e.target)) goFullScreen();
+    });
 </script>    
     <script src="script.js"></script>
 </body>
