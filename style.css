@@ -90,7 +90,7 @@ body {
     border: 1px solid #242426;
     border-radius: 10px;
     background-color: transparent;
-    color: #b8b8ba;
+    color: #434344;
     font-size: 20px;
     line-height: 1.4;
     white-space: pre-line;
@@ -100,8 +100,47 @@ body {
 #zoko-panel strong {
     display: block;
     margin-bottom: 36px;
-    color: #FFFFFF;
+    color: #b8b8ba;
     font-weight: 700;
+}
+
+/* Widget acceso rápido Kodi abajo a la izquierda */
+#kodi-panel {
+    position: absolute;
+    bottom: 10px;
+    left: 40px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.kodi-btn {
+    flex: 1;
+    height: 48px;
+    border: 1px solid #242426;
+    border-radius: 8px;
+    background-color: transparent;
+    color: #7d7d7e;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.kodi-btn:active {
+    color: #FFFFFF;
+    border-color: #7d7d7e;
+}
+
+.kodi-btn-app {
+    flex: 2;
+    font-size: 20px;
+    letter-spacing: 0.5px;
+    color: #b8b8ba;
 }
 
 /* Fecha en extremo inferior derecho */

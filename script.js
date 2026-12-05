@@ -3,6 +3,12 @@ var LAT = 40.4168;
 var LON = -3.7038;
 var ZOKO_JSON_URL = 'https://zokosting.github.io/Zoko/random_url.json';
 
+// Configuración de Kodi
+var KODI_IP = '192.168.1.136';
+var KODI_PORT = '8080';
+var KODI_URL = 'http://' + KODI_IP + ':' + KODI_PORT + '/jsonrpc';
+var KODI_PACKAGE = 'org.xbmc.kodi';
+
 function getLocationByIP() {
     var xhrGeo = new XMLHttpRequest();
     xhrGeo.open('GET', 'https://ipapi.co/json/', true);
@@ -35,6 +41,14 @@ function fetchWeather() {
         }
     };
     xhr.send();
+}
+
+function syncKodiPanelWidth() {
+    var weatherPanel = document.getElementById('weather-panel');
+    var kodiPanel = document.getElementById('kodi-panel');
+    if (weatherPanel && kodiPanel && weatherPanel.offsetWidth > 0) {
+        kodiPanel.style.width = weatherPanel.offsetWidth + 'px';
+    }
 }
 
 function updateUI(data) {
@@ -92,6 +106,58 @@ function updateUI(data) {
     }
     
     document.getElementById('icon').innerHTML = svgIcon;
+    syncKodiPanelWidth();
+}
+
+function sendKodiVolume(direction) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', KODI_URL, true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.send(JSON.stringify({
+        jsonrpc: '2.0',
+        method: 'Application.SetVolume',
+        params: { volume: direction },
+        id: 1
+    }));
+}
+
+function toggleKodiMute() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', KODI_URL, true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.send(JSON.stringify({
+        jsonrpc: '2.0',
+        method: 'Application.SetMute',
+        params: { mute: 'toggle' },
+        id: 1
+    }));
+}
+
+function openKodiApp() {
+    var intentUrl = 'intent://#Intent;package=' + KODI_PACKAGE + ';scheme=kodi;end';
+    window.location.href = intentUrl;
+}
+
+function initKodiWidget() {
+    var btnMute = document.getElementById('btn-kodi-mute');
+    var btnApp = document.getElementById('btn-kodi-open-app');
+    var btnUp = document.getElementById('btn-kodi-vol-up');
+
+    if (btnMute) {
+        btnMute.addEventListener('click', function() {
+            toggleKodiMute();
+        });
+    }
+    if (btnUp) {
+        btnUp.addEventListener('click', function() {
+            sendKodiVolume('increment');
+        });
+    }
+    if (btnApp) {
+        btnApp.addEventListener('click', function() {
+            openKodiApp();
+        });
+    }
 }
 
 function hideZokoPanel() {
@@ -250,6 +316,8 @@ function getWindDirection(degrees) {
 }
 
 window.onload = function() {
+    initKodiWidget();
+    syncKodiPanelWidth();
     updateDate();
     getLocationByIP();
     fetchZokoNote();
