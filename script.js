@@ -1,6 +1,7 @@
-// Coordenadas (Madrid por defecto)
+// Coordenadas por defecto
 var LAT = 40.4168;
 var LON = -3.7038;
+var ZOKO_JSON_URL = 'https://zokosting.github.io/Zoko/random_url.json';
 
 function getLocationByIP() {
     var xhrGeo = new XMLHttpRequest();
@@ -93,6 +94,147 @@ function updateUI(data) {
     document.getElementById('icon').innerHTML = svgIcon;
 }
 
+function hideZokoPanel() {
+    var panel = document.getElementById('zoko-panel');
+    panel.innerHTML = '';
+    panel.style.display = 'none';
+}
+
+function isImageUrl(url) {
+    return /\.(png|jpe?g|gif|webp|bmp|svg|avif)(\?.*)?$/i.test(url || '');
+}
+
+function extractPlainTextWithNewlines(node) {
+    if (!node) return '';
+    if (node.nodeType === 3) {
+        return node.nodeValue.replace(/\u00a0/g, ' ');
+    }
+    if (node.nodeType !== 1) return '';
+
+    var tag = node.tagName.toLowerCase();
+    if (tag === 'img' || tag === 'script' || tag === 'style') {
+        return '';
+    }
+    if (tag === 'br') {
+        return '\n';
+    }
+
+    var text = '';
+    for (var i = 0; i < node.childNodes.length; i++) {
+        text += extractPlainTextWithNewlines(node.childNodes[i]);
+    }
+
+    if (tag === 'div' || tag === 'p' || tag === 'li' || tag === 'blockquote' || tag === 'section' || tag === 'article') {
+        text += '\n';
+    }
+    return text;
+}
+
+function normalizePlainText(rawText) {
+    return rawText
+        .replace(/\r\n/g, '\n')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
+function extractTargetUrl(jsonData) {
+    if (!jsonData) return '';
+    if (typeof jsonData === 'string') return jsonData.trim();
+    if (jsonData.url) return String(jsonData.url).trim();
+    if (jsonData.random_url) return String(jsonData.random_url).trim();
+    if (Array.isArray(jsonData) && jsonData.length > 0) {
+        return extractTargetUrl(jsonData[0]);
+    }
+    return '';
+}
+
+function fetchZokoNote() {
+    var xhrJson = new XMLHttpRequest();
+    xhrJson.open('GET', ZOKO_JSON_URL + '?t=' + Date.now(), true);
+    xhrJson.onreadystatechange = function() {
+        if (xhrJson.readyState === 4) {
+            if (xhrJson.status !== 200) {
+                hideZokoPanel();
+                return;
+            }
+            var targetUrl = '';
+            try {
+                var parsedJson = JSON.parse(xhrJson.responseText);
+                targetUrl = extractTargetUrl(parsedJson);
+            } catch (e) {
+                targetUrl = xhrJson.responseText.trim().replace(/^"+|"+$/g, '');
+            }
+
+            if (!targetUrl || isImageUrl(targetUrl)) {
+                hideZokoPanel();
+                return;
+            }
+
+            fetchZokoHtml(targetUrl);
+        }
+    };
+    xhrJson.send();
+}
+
+function fetchZokoHtml(targetUrl) {
+    var xhrHtml = new XMLHttpRequest();
+    xhrHtml.open('GET', targetUrl, true);
+    xhrHtml.onreadystatechange = function() {
+        if (xhrHtml.readyState === 4) {
+            if (xhrHtml.status !== 200) {
+                hideZokoPanel();
+                return;
+            }
+
+            var responseText = xhrHtml.responseText;
+            var contentType = (xhrHtml.getResponseHeader('Content-Type') || '').toLowerCase();
+            if (contentType.indexOf('image/') === 0) {
+                hideZokoPanel();
+                return;
+            }
+
+            var parser = new DOMParser();
+            var doc = parser.parseFromString(responseText, 'text/html');
+            var titleEl = doc.querySelector('title');
+            var titleText = titleEl ? titleEl.textContent.replace(/\s+/g, ' ').trim() : '';
+
+            var contentEl = doc.querySelector('content') || doc.body;
+            if (!contentEl) {
+                hideZokoPanel();
+                return;
+            }
+
+            var hasImages = contentEl.querySelectorAll('img').length > 0;
+            var bodyText = normalizePlainText(extractPlainTextWithNewlines(contentEl));
+
+            if (!bodyText && hasImages) {
+                hideZokoPanel();
+                return;
+            }
+
+            if (!titleText && !bodyText) {
+                hideZokoPanel();
+                return;
+            }
+
+            var panel = document.getElementById('zoko-panel');
+            var strongEl = document.createElement('strong');
+            strongEl.textContent = titleText;
+
+            panel.innerHTML = '';
+            if (titleText) {
+                panel.appendChild(strongEl);
+            }
+            if (bodyText) {
+                panel.appendChild(document.createTextNode(bodyText));
+            }
+            panel.style.display = 'block';
+        }
+    };
+    xhrHtml.send();
+}
+
 function updateDate() {
     var days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
     var months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -109,7 +251,9 @@ function getWindDirection(degrees) {
 
 window.onload = function() {
     updateDate();
-    getLocationByIP(); 
+    getLocationByIP();
+    fetchZokoNote();
     setInterval(updateDate, 60000);
     setInterval(fetchWeather, 900000);
+    setInterval(fetchZokoNote, 900000);
 };
