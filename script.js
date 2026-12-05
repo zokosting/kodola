@@ -29,7 +29,7 @@ function getLocationByIP() {
 
 function fetchWeather() {
     var apiUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON + 
-                 '&current_weather=true&daily=temperature_2m_max,temperature_2m_min&hourly=apparent_temperature,relativehumidity_2m&timezone=auto';
+                 '&current_weather=true&daily=temperature_2m_max,temperature_2m_min&hourly=apparent_temperature,precipitation_probability&timezone=auto';
     var xhr = new XMLHttpRequest();
     xhr.open('GET', apiUrl, true);
     xhr.onreadystatechange = function() {
@@ -64,7 +64,8 @@ function updateUI(data) {
 
     var temp = Math.round(current.temperature);
     var apparent = Math.round(hourly.apparent_temperature[index]);
-    var humidity = hourly.relativehumidity_2m[index];
+    var precipRaw = hourly.precipitation_probability ? hourly.precipitation_probability[index] : null;
+    var precip = (precipRaw === null || precipRaw === undefined) ? '--' : Math.round(precipRaw);
     var minTemp = Math.round(daily.temperature_2m_min[0]);
     var maxTemp = Math.round(daily.temperature_2m_max[0]);
     var windSpeed = Math.round(current.windspeed);
@@ -73,7 +74,7 @@ function updateUI(data) {
 
     document.getElementById('temp').innerHTML = temp + '<span class="degree">°</span>';
     document.getElementById('apparent-temp').innerHTML = 'Sensación térm. <span class="apparent-val">' + apparent + '</span><span class="degree-small">°</span>';
-    document.getElementById('details-row1').innerHTML = 'Humedad <span class="value-highlight">' + humidity + '%</span> • Bajo <span class="value-highlight">' + minTemp + '°</span> - Alto <span class="value-highlight">' + maxTemp + '°</span>';
+    document.getElementById('details-row1').innerHTML = 'Precip. <span class="value-highlight">' + precip + '%</span> • Bajo <span class="value-highlight">' + minTemp + '°</span> - Alto <span class="value-highlight">' + maxTemp + '°</span>';
     document.getElementById('details-row2').innerHTML = 'Viento desde <span class="wind-highlight">' + windDir + '</span> de hasta <span class="wind-highlight">' + windSpeed + '</span> km/h';
 
     var code = current.weathercode;
@@ -179,13 +180,27 @@ function sendKodiRpc(method, params) {
     };
 }
 
+function toggleKodiMute() {
+    sendKodiRpc('Application.SetMute', { mute: 'toggle' });
+}
+
 function sendKodiVolume(direction) {
     sendKodiRpc('Application.SetVolume', { volume: direction });
 }
 
 function openYatseApp() {
-    window.location.href = 'intent:#Intent;action=android.intent.action.MAIN;' +
-        'category=android.intent.category.LAUNCHER;package=' + YATSE_PACKAGE + ';end';
+    // Fully Kiosk Browser (con "Interfaz JavaScript" activada): abre la app por su paquete
+    if (window.fully && typeof window.fully.startApplication === 'function') {
+        window.fully.startApplication(YATSE_PACKAGE);
+        return;
+    }
+    // Chrome para Android solo puede abrir actividades "navegables" (BROWSABLE), no el icono
+    // de lanzamiento de una app. Por eso se usa el enlace propio de Yatse (yatse://...).
+    // Si no se puede abrir, vuelve a esta página en lugar de ir a Google Play.
+    var fallback = (location.protocol === 'http:' || location.protocol === 'https:')
+        ? ';S.browser_fallback_url=' + encodeURIComponent(location.href) : '';
+    window.location.href = 'intent://command/show/remote#Intent;scheme=yatse;package=' +
+        YATSE_PACKAGE + fallback + ';end';
 }
 
 function closeKodiSetup() {
@@ -202,8 +217,10 @@ function openKodiSetup() {
     overlay.innerHTML =
         '<div class="setup-box">' +
             '<h2>Conexión con Kodi</h2>' +
-            '<label>IP de Kodi<input id="kodi-cfg-ip" type="text" autocomplete="off" placeholder="192.168.1.xxx"></label>' +
-            '<label>Puerto WebSocket (por defecto 9090)<input id="kodi-cfg-port" type="text" autocomplete="off"></label>' +
+            '<div class="setup-row">' +
+                '<label class="setup-ip">IP<input id="kodi-cfg-ip" type="text" autocomplete="off" placeholder="192.168.1.xxx"></label>' +
+                '<label class="setup-port">Puerto<input id="kodi-cfg-port" type="text" autocomplete="off"></label>' +
+            '</div>' +
             '<div class="setup-buttons">' +
                 '<button type="button" id="kodi-cfg-save">Guardar</button>' +
                 '<button type="button" id="kodi-cfg-cancel">Cancelar</button>' +
@@ -233,6 +250,7 @@ function openKodiSetup() {
 
 function initKodiWidget() {
     var btnDown = document.getElementById('btn-kodi-vol-down');
+    var btnMute = document.getElementById('btn-kodi-mute');
     var btnApp = document.getElementById('btn-yatse-open-app');
     var btnUp = document.getElementById('btn-kodi-vol-up');
 
@@ -240,6 +258,9 @@ function initKodiWidget() {
         btnDown.addEventListener('click', function() {
             sendKodiVolume('decrement');
         });
+    }
+    if (btnMute) {
+        btnMute.addEventListener('click', toggleKodiMute);
     }
     if (btnUp) {
         btnUp.addEventListener('click', function() {
@@ -441,10 +462,15 @@ function getWindDirection(degrees) {
 }
 
 window.addEventListener('resize', updateZokoFade);
+window.addEventListener('resize', syncKodiPanelWidth);
 
 window.onload = function() {
     initKodiWidget();
     syncKodiPanelWidth();
+    // Al cargarse la tipografía cambia el ancho del widget del tiempo
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(syncKodiPanelWidth);
+    }
     updateDate();
     getLocationByIP();
     fetchZokoNote();

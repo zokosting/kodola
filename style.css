@@ -1,3 +1,10 @@
+@font-face {
+    font-family: 'MC360';
+    src: url('fonts/MC360.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+}
+
 * {
     box-sizing: border-box;
     margin: 0;
@@ -7,7 +14,7 @@
 body {
     background-color: #000000;
     color: #FFFFFF;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: 'MC360', Arial, Helvetica, sans-serif;
     height: 100vh;
     overflow: hidden;
 }
@@ -21,7 +28,6 @@ body {
 .main-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
 }
 
 #icon {
@@ -74,6 +80,11 @@ body {
     margin-top: 7px;
 }
 
+.divider {
+    height: 1px;
+    background-color: #343436;
+}
+
 .value-highlight {
     color: #7d7d7e;
 }
@@ -123,37 +134,58 @@ body {
     bottom: 10px;
     left: 40px;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     gap: 12px;
 }
 
+.kodi-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Los 4 botones miden lo mismo: un cuarto del ancho del panel (descontando 2 huecos de 12px) */
 .kodi-btn {
-    flex: 1;
+    flex: 0 0 calc((100% - 24px) / 4);
+    width: calc((100% - 24px) / 4);
     height: 48px;
     border: 1px solid #242426;
     border-radius: 8px;
     background-color: transparent;
     color: #7d7d7e;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: inherit;
     font-size: 18px;
     font-weight: 600;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: color 0.15s ease, border-color 0.15s ease;
+    transition: transform 0.1s, filter 0.1s;
 }
 
+/* Efecto al pulsar (el mismo que el de los botones del proyecto Kodi) */
 .kodi-btn:active {
-    color: #FFFFFF;
-    border-color: #7d7d7e;
+    transform: scale(0.92);
+    -webkit-filter: brightness(0.8);
+    filter: brightness(0.8);
+}
+
+/* Iconos: azul de resalte de Android 4.0 (Holo) */
+.kodi-btn svg {
+    width: 28px;
+    height: 28px;
+    fill: #33B5E5;
+    stroke: none;
 }
 
 .kodi-btn-app {
-    flex: 2;
-    font-size: 20px;
-    letter-spacing: 0.5px;
-    color: #b8b8ba;
+    align-self: center;
+}
+
+.kodi-btn-app svg {
+    fill: none;
+    stroke: #33B5E5;
 }
 
 #date-display {
@@ -197,6 +229,21 @@ body {
     margin-bottom: 14px;
 }
 
+.setup-row {
+    display: flex;
+    gap: 10px;
+}
+
+.setup-ip {
+    flex: 2;
+    min-width: 0;
+}
+
+.setup-port {
+    flex: 1;
+    min-width: 0;
+}
+
 .setup-box label {
     display: block;
     font-size: 16px;
@@ -204,6 +251,7 @@ body {
 }
 
 .setup-box input {
+    font-family: inherit;
     display: block;
     width: 100%;
     margin-top: 4px;
@@ -223,6 +271,7 @@ body {
 }
 
 .setup-buttons button {
+    font-family: inherit;
     flex: 1;
     height: 44px;
     border: 1px solid #242426;
