@@ -14,8 +14,8 @@ body {
 
 #weather-panel {
     position: absolute;
-    top: 100px;
-    left: 40px;
+    top: 175px;
+    left: 70px;
 }
 
 .main-row {
@@ -24,31 +24,30 @@ body {
 }
 
 #icon {
-    font-size: 95px;
+    font-size: 166px;
     line-height: 0.8;
-    margin-right: 15px;
-    text-shadow: 0 0 2px #FFF;
+    margin-right: 26px;
+    text-shadow: 0 0 4px #FFF;
 }
 
 #temp {
-    font-size: 85px;
+    font-size: 149px;
     line-height: 1;
-    letter-spacing: -2px;
+    letter-spacing: -3.5px;
     color: #FFFFFF;
 }
 
 .degree {
-    font-size: 55px;
+    font-size: 96px;
     vertical-align: top;
     line-height: 1;
 }
 
 /* "Sen. térmica" en gris específico, el número en blanco */
 #apparent-temp {
-    font-size: 30px;
+    font-size: 52.5px;
     color: #7d7d7e; 
-    margin-top: 5px;
-    margin-bottom: 8px;
+    margin-top: 9px;
 }
 
 .apparent-val {
@@ -56,18 +55,18 @@ body {
 }
 
 .degree-small {
-    font-size: 24px;
+    font-size: 42px;
     vertical-align: top;
     color: #FFFFFF;
 }
 
 /* Texto base de las líneas inferiores en gris oscuro */
 #details-row1, #details-row2 {
-    font-size: 16px;
+    font-size: 28px;
     color: #434344; 
-    margin-bottom: 4px;
+    margin-bottom: 7px;
     font-weight: 500;
-    margin-top: 4px;
+    margin-top: 7px;
 }
 
 /* Resaltado de números y dirección del viento */
