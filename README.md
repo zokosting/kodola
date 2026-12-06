@@ -1,3 +1,3 @@
-Mando a distancia para Kodi.
+`webinterface` - **Mando a distancia para Kodi.** Comprimir en zip e instalar desde la app para actualizar.
 
-Comprimir en zip e instalar desde la app para actualizar.
+`display` - **Modo kiosko para pantalla.** Puede también abrir y comandar.
