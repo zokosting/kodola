@@ -3,8 +3,7 @@ var LAT = 40.4168;
 var LON = -3.7038;
 var ZOKO_JSON_URL = 'https://zokosting.github.io/Zoko/random_url.json';
 
-// Configuración de Kodi se introduce en la propia
-// tableta (pulsando el botón "Kodi" ~1 segundo)
+// Configuración de Kodi pulsando el botón ~1 segundo
 var YATSE_PACKAGE = 'org.leetzone.android.yatsewidgetfree';
 var KODI_STORAGE_KEY = 'kodiConfigWs';
 var KODI_DEFAULT_WS_PORT = '9090';
@@ -190,18 +189,61 @@ function sendKodiVolume(direction) {
 }
 
 function openYatseApp() {
-    // Fully Kiosk Browser (con "Interfaz JavaScript" activada): abre la app por su paquete
     if (window.fully && typeof window.fully.startApplication === 'function') {
         window.fully.startApplication(YATSE_PACKAGE);
         return;
     }
-    // Chrome para Android solo puede abrir actividades "navegables" (BROWSABLE), no el icono
-    // de lanzamiento de una app. Por eso se usa el enlace propio de Yatse (yatse://...).
-    // Si no se puede abrir, vuelve a esta página en lugar de ir a Google Play.
     var fallback = (location.protocol === 'http:' || location.protocol === 'https:')
         ? ';S.browser_fallback_url=' + encodeURIComponent(location.href) : '';
     window.location.href = 'intent://command/show/remote#Intent;scheme=yatse;package=' +
         YATSE_PACKAGE + fallback + ';end';
+}
+
+function checkKodiStatusAndOpen() {
+    var cfg = loadKodiConfig();
+    if (!cfg || !cfg.ip) {
+        openKodiSetup();
+        return;
+    }
+
+    var isKodiOpen = false;
+    var wsCheck;
+    var address = cfg.ip + ':' + (cfg.port || KODI_DEFAULT_WS_PORT);
+
+    var timeoutId = setTimeout(function() {
+        if (wsCheck) { try { wsCheck.close(); } catch(e){} }
+        if (!isKodiOpen) {
+            launchKodiOnPC(cfg.ip);
+        }
+    }, 1500);
+
+    try {
+        wsCheck = new WebSocket('ws://' + address + '/jsonrpc');
+        wsCheck.onopen = function() {
+            isKodiOpen = true;
+            clearTimeout(timeoutId);
+            try { wsCheck.close(); } catch(e){}
+            openYatseApp();
+        };
+    } catch(e) {
+        clearTimeout(timeoutId);
+        launchKodiOnPC(cfg.ip);
+    }
+}
+
+function launchKodiOnPC(ip) {
+    console.log("Kodi está apagado. Activando en el PC...");
+    
+    // Feedback visual: hacemos que el botón brille en cian
+    var btnApp = document.getElementById('btn-yatse-open-app');
+    if (btnApp) {
+        btnApp.style.borderColor = '#33B5E5';
+        setTimeout(function(){ btnApp.style.borderColor = '#242426'; }, 500);
+    }
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', 'http://' + ip + ':5000/', true);
+    xhr.send();
 }
 
 function closeKodiSetup() {
@@ -289,9 +331,10 @@ function initKodiWidget() {
         btnApp.addEventListener('mouseup', endPress);
         btnApp.addEventListener('mouseleave', endPress);
         btnApp.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+        
         btnApp.addEventListener('click', function() {
             if (longPressed) { longPressed = false; return; }
-            openYatseApp();
+            checkKodiStatusAndOpen();
         });
     }
 }
@@ -468,7 +511,6 @@ window.addEventListener('resize', syncKodiPanelWidth);
 window.onload = function() {
     initKodiWidget();
     syncKodiPanelWidth();
-    // Al cargarse la tipografía cambia el ancho del widget del tiempo
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(syncKodiPanelWidth);
     }

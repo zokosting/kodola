@@ -26,7 +26,8 @@
     <div id="zoko-panel" style="display: none;"></div>
 
     <div id="kodi-panel" aria-label="Acceso rápido a Kodi">
-        <button id="btn-yatse-open-app" class="kodi-btn kodi-btn-app" type="button" title="Abrir mando a distancia" aria-label="Abrir mando Kodi">
+        <!-- Botón inteligente -->
+        <button id="btn-yatse-open-app" class="kodi-btn kodi-btn-app" type="button" title="Encender Kodi o Abrir mando a distancia" aria-label="Abrir Kodi a distancia">
             <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="2,15.5 12,8.5 22,15.5" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
         </button>
         <div class="kodi-row">
@@ -67,7 +68,6 @@
         }
     }
 
-    // Escuchamos los eventos de pantalla completa para todos los navegadores antiguos y modernos
     document.addEventListener('fullscreenchange', onFullscreenChange);
     document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     document.addEventListener('mozfullscreenchange', onFullscreenChange);
