@@ -1,16 +1,56 @@
-// --- CONFIGURACIÓN ---
-const KODI_IP = '192.168.1.136';
-const KODI_PORT = '8080';
-const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
-const KODI_IMG_URL = `http://${KODI_IP}:${KODI_PORT}/image/`;
+// =========================================
+// CONFIGURACIÓN (localStorage, por dispositivo)
+// =========================================
+const CONFIG_KEY = 'kodola_config';
+let KODI_CONFIG = null;
+let KODI_URL = '';
+let KODI_IMG_URL = '';
 
+function loadStoredConfig() {
+    try {
+        const raw = localStorage.getItem(CONFIG_KEY);
+        if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+}
+
+function applyConfig(cfg) {
+    KODI_CONFIG = cfg;
+    KODI_URL = `http://${cfg.IP}:${cfg.PORT}/jsonrpc`;
+    KODI_IMG_URL = `http://${cfg.IP}:${cfg.PORT}/image/`;
+}
+
+function persistConfig(cfg) {
+    applyConfig(cfg);
+    try { localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); } catch (e) {}
+}
+
+function defaultConfig() {
+    const proto = window.location.protocol;
+    const host = window.location.hostname || '';
+    const port = window.location.port || '8080';
+    const autoHost = (proto === 'http:' || proto === 'https:') && host ? host : '';
+    return { IP: autoHost, PORT: port, LOCAL_PATH: '' };
+}
+
+function getLocalPath() {
+    return (KODI_CONFIG && KODI_CONFIG.LOCAL_PATH) || '';
+}
+
+// Cargar configuración guardada (si existe)
+const storedCfg = loadStoredConfig();
+if (storedCfg) applyConfig(storedCfg);
+
+// =========================================
+// UTILIDADES
+// =========================================
 function cleanLabel(text) {
     if (!text) return '';
     return text.replace(/\[.*?\]/g, '').trim();
 }
 
 function getKodiImageUrl(thumb) {
-    if (!thumb) return '';
+    if (!thumb || !KODI_IMG_URL) return '';
     if (thumb.startsWith('image://')) {
         let normalized = thumb.endsWith('/') ? thumb : `${thumb}/`;
         return `${KODI_IMG_URL}${encodeURIComponent(normalized)}`;
@@ -27,12 +67,8 @@ function getKodiImageUrl(thumb) {
     return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
 }
 
-// --- FUNCIÓN: GENERAR IMAGEN VIRTUAL CUADRADA ---
 function generateFallbackImage(text) {
-    // Cortamos el texto si es muy largo para que no se salga del cuadro
     let shortText = text.length > 18 ? text.substring(0, 18) + '...' : text;
-    
-    // Generamos un SVG cuadrado (400x400) que encaja perfecto
     let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
         <rect width="400" height="400" fill="#2b2b36"/>
         <text x="50%" y="50%" fill="#55c7c2" font-size="32" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle" font-weight="bold">${shortText}</text>
@@ -40,48 +76,142 @@ function generateFallbackImage(text) {
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-// --- FUNCIÓN: BUSCAR PÓSTER REAL EN INTERNET (CON BYPASS DE CORS) ---
+// =========================================
+// PÓSTER DE PELÍCULA (iTunes + proxies + timeout)
+// =========================================
 async function getMoviePoster(title) {
-    // Limpiamos el título a lo bruto: quitamos extensión, años (1999), calidades [1080p], etc.
-    let cleanTitle = title.replace(/\.[^/.]+$/, "") // Quita .mkv
-                        .replace(/\(.*?\)/g, '')    // Quita (1999)
-                        .replace(/\[.*?\]/g, '')    // Quita [1080p]
-                        .replace(/(1080p|720p|4k|bluray|bdrip|dvdrip|hdtv|web-dl)/gi, '') // Quita palabras técnicas
-                        .replace(/_/g, ' ')         // Quita guiones bajos
+    let cleanTitle = title.replace(/\.[^/.]+$/, "")
+                        .replace(/\(.*?\)/g, '')
+                        .replace(/\[.*?\]/g, '')
+                        .replace(/(1080p|720p|4k|bluray|bdrip|dvdrip|hdtv|web-dl)/gi, '')
+                        .replace(/_/g, ' ')
                         .trim();
-    
+    if (!cleanTitle) return null;
+
     let cache = {};
-    try {
-        cache = JSON.parse(localStorage.getItem('kodi_movie_posters')) || {};
-    } catch (e) {}
+    try { cache = JSON.parse(localStorage.getItem('kodi_movie_posters')) || {}; } catch (e) {}
+    if (cache[cleanTitle]) return cache[cleanTitle];
 
-    if (cache[cleanTitle]) return cache[cleanTitle]; 
+    const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`;
+    const candidates = [
+        itunesUrl,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(itunesUrl)}`,
+        `https://corsproxy.io/?${encodeURIComponent(itunesUrl)}`
+    ];
 
-    try {
-        // 1. Preparamos la URL de búsqueda de Apple
-        const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`;
-        
-        // 2. Usamos un proxy público para evitar el bloqueo CORS de la tablet
-        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(itunesUrl)}`;
-        
-        let res = await fetch(proxyUrl);
-        let data = await res.json();
-        
-        if (data.resultCount > 0 && data.results[0].artworkUrl100) {
-            // 3. Obtenemos la imagen en alta resolución
-            let imgUrl = data.results[0].artworkUrl100.replace('100x100bb', '600x600bb');
-            
-            cache[cleanTitle] = imgUrl;
-            localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); 
-            return imgUrl;
-        }
-    } catch (e) {
-        console.log("No se pudo conectar al proxy para: " + cleanTitle);
+    // Firefox 52 no tiene AbortController → Promise.race con timeout manual
+    function fetchWithTimeout(url, ms) {
+        return Promise.race([
+            fetch(url),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+        ]);
     }
-    return null; // Si falla, se queda la imagen virtual
+
+    for (let i = 0; i < candidates.length; i++) {
+        try {
+            const res = await fetchWithTimeout(candidates[i], 3500);
+            if (!res.ok) continue;
+            const data = await res.json();
+            if (data.resultCount > 0 && data.results[0].artworkUrl100) {
+                const imgUrl = data.results[0].artworkUrl100.replace('100x100bb', '600x600bb');
+                cache[cleanTitle] = imgUrl;
+                try { localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); } catch (e) {}
+                return imgUrl;
+            }
+        } catch (e) { /* siguiente candidato */ }
+    }
+    return null;
 }
 
+// =========================================
+// METADATOS EN VIVO DE RADIOS (emisora.org.es)
+// =========================================
+const EMISORA_SLUGS = {
+    'radio 3': 'radio-3',
+    'radio 3 (rne)': 'radio-3',
+    'radio nacional': 'radio-nacional',
+    'rne': 'radio-nacional',
+    'radio clasica': 'radio-clasica',
+    'radio clásica': 'radio-clasica',
+    'cope': 'cope',
+    'cadena ser': 'cadena-ser',
+    'ser': 'cadena-ser',
+    'onda cero': 'onda-cero',
+    'los 40': 'los40',
+    'los40': 'los40',
+    'los 40 principales': 'los40',
+    'radio marca': 'radio-marca',
+    'marca': 'radio-marca',
+    'europa fm': 'europa-fm',
+    'kiss fm': 'kiss-fm',
+    'rock fm': 'rock-fm',
+    'megastar': 'megastar-fm',
+    'esradio': 'esradio',
+    'es radio': 'esradio',
+    'radio intereconomia': 'radio-intereconomia',
+    'radio inter': 'radio-inter',
+    'canal sur radio': 'canal-sur-radio',
+    'rac 1': 'rac-1',
+    'rac1': 'rac-1',
+    'catalunya radio': 'catalunya-radio'
+};
+
+const RADIO_META_TTL = 30000;
+let radioMetaCache = { key: '', text: '', ts: 0 };
+
+function normalizeStationName(name) {
+    return name.toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .trim();
+}
+
+async function fetchRadioMetadata(stationName) {
+    const slug = EMISORA_SLUGS[normalizeStationName(stationName)];
+    if (!slug) return null;
+
+    const pageUrl = `https://emisora.org.es/${slug}/`;
+    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(pageUrl)}`;
+
+    try {
+        const res = await fetch(proxyUrl);
+        if (!res.ok) return null;
+        const html = await res.text();
+
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        const meta = doc.querySelector('.playlist__metadata');
+        if (!meta) return null;
+
+        const songEl = meta.querySelector('.playlist__song-name');
+        const artistEl = meta.querySelector('.playlist__artist-name');
+        const song = songEl ? songEl.textContent.trim() : '';
+        const artist = artistEl ? artistEl.textContent.trim() : '';
+
+        if (artist && song) return `${artist} — ${song}`;
+        if (song) return song;
+        if (artist) return artist;
+        return null;
+    } catch (e) {
+        return null;
+    }
+}
+
+async function getRadioMetadata(stationName) {
+    const key = normalizeStationName(stationName);
+    const now = Date.now();
+    if (radioMetaCache.key === key && (now - radioMetaCache.ts) < RADIO_META_TTL) {
+        return radioMetaCache.text;
+    }
+    const text = await fetchRadioMetadata(stationName);
+    radioMetaCache = { key, text: text || '', ts: now };
+    return text;
+}
+
+// =========================================
+// COMUNICACIÓN CON KODI
+// =========================================
 async function sendKodiCommand(method, params = {}, returnData = false) {
+    if (!KODI_URL) return null;
     try {
         const response = await fetch(KODI_URL, {
             method: 'POST',
@@ -97,14 +227,8 @@ async function sendKodiCommand(method, params = {}, returnData = false) {
     return null;
 }
 
-// --- FUNCIÓN: MOSTRAR TÍTULO Y DESCRIPCIÓN ---
-const mediaTitleEl = document.getElementById('media-title');
-const mediaDescEl = document.getElementById('media-desc');
-let epgCache = { key: '', desc: '', ts: 0 };
-let activePlayerId = null;   // id del reproductor activo (null = nada reproduciéndose)
-let guiFullscreen = false;   // true si Kodi está mostrando la reproducción a pantalla completa
-
 async function kodiRpc(method, params, id) {
+    if (!KODI_URL) return {};
     const response = await fetch(KODI_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -113,7 +237,16 @@ async function kodiRpc(method, params, id) {
     return response.json();
 }
 
-// Descripción del programa que se emite ahora en un canal (guía EPG)
+// =========================================
+// TÍTULO Y DESCRIPCIÓN
+// =========================================
+const mediaTitleEl = document.getElementById('media-title');
+const mediaDescEl = document.getElementById('media-desc');
+let epgCache = { key: '', desc: '', ts: 0 };
+let activePlayerId = null;
+let activePlayerType = null;
+let guiFullscreen = false;
+
 async function getEpgNow(channelId) {
     try {
         const data = await kodiRpc('PVR.GetBroadcasts', {
@@ -138,8 +271,11 @@ async function updateMediaTitle() {
         const dataPlayers = await kodiRpc('Player.GetActivePlayers', undefined, 2);
 
         if (dataPlayers.result && dataPlayers.result.length > 0) {
-            const playerId = dataPlayers.result[0].playerid;
+            const player = dataPlayers.result[0];
+            const playerId = player.playerid;
             activePlayerId = playerId;
+            activePlayerType = player.type;
+
             const dataItem = await kodiRpc('Player.GetItem', {
                 playerid: playerId,
                 properties: ['title', 'showtitle', 'plot', 'plotoutline', 'tagline', 'file']
@@ -151,8 +287,9 @@ async function updateMediaTitle() {
                 if (item.showtitle) title = item.showtitle + " - " + title;
                 title = cleanLabel(title);
 
-                // Descripción: la del propio elemento y, si es TV en directo sin ella, la de la guía EPG
                 let desc = item.plot || item.plotoutline || item.tagline || '';
+
+                // TV en directo sin descripción → EPG
                 if (!desc && item.type === 'channel' && item.id > 0) {
                     const key = item.id + '|' + title;
                     if (epgCache.key !== key || Date.now() - epgCache.ts > 60000) {
@@ -160,11 +297,22 @@ async function updateMediaTitle() {
                     }
                     desc = epgCache.desc;
                 }
+
+                // Radio sin descripción → metadatos en vivo (emisora.org.es)
+                if (!desc && item.type === 'channel') {
+                    const stationLabel = item.title || item.label || '';
+                    if (stationLabel && EMISORA_SLUGS[normalizeStationName(stationLabel)]) {
+                        const radio = await getRadioMetadata(stationLabel);
+                        if (radio) desc = radio;
+                    }
+                }
+
                 setMediaText(title, cleanLabel(desc));
                 setActiveSection(item);
             }
         } else {
             activePlayerId = null;
+            activePlayerType = null;
             setMediaText("Kodi", "");
             setActiveSection(null);
         }
@@ -174,11 +322,19 @@ async function updateMediaTitle() {
 setInterval(updateMediaTitle, 2000);
 updateMediaTitle();
 
-// --- ESTADO DE REPRODUCCIÓN / PANTALLA ---
+// =========================================
+// ESTADO DE REPRODUCCIÓN / PANTALLA
+// =========================================
 async function refreshPlayerId() {
     try {
         const data = await kodiRpc('Player.GetActivePlayers', undefined, 6);
-        activePlayerId = (data.result && data.result.length > 0) ? data.result[0].playerid : null;
+        if (data.result && data.result.length > 0) {
+            activePlayerId = data.result[0].playerid;
+            activePlayerType = data.result[0].type;
+        } else {
+            activePlayerId = null;
+            activePlayerType = null;
+        }
     } catch (e) {}
 }
 
@@ -190,16 +346,14 @@ async function refreshGuiState() {
     updateButtonModes();
 }
 
-// OK pasa a mostrar Play/Pause cuando hay vídeo a pantalla completa;
-// el botón de pantalla completa cambia de icono según el estado.
 function updateButtonModes() {
     const okBtn = document.querySelector('.btn-ok');
     const fsBtn = document.querySelector('.btn-fs');
-    const playMode = activePlayerId !== null && guiFullscreen;
+    const playMode = activePlayerId !== null && (guiFullscreen || activePlayerType === 'audio');
     if (okBtn) { if (playMode) { okBtn.classList.add('playmode'); } else { okBtn.classList.remove('playmode'); } }
     if (fsBtn) { if (guiFullscreen) { fsBtn.classList.add('is-fullscreen'); } else { fsBtn.classList.remove('is-fullscreen'); } }
 }
-// Resalta la sección (Películas / TV / Vídeos) a la que pertenece lo que se está reproduciendo
+
 function setActiveSection(item) {
     let section = '';
     if (item) {
@@ -217,15 +371,17 @@ function setActiveSection(item) {
 setInterval(refreshGuiState, 2000);
 refreshGuiState();
 
-// --- MANEJADOR DE BOTONES DEL MANDO ---
+// =========================================
+// BOTONES DEL MANDO
+// =========================================
 async function goNext() {
     const pid = activePlayerId !== null ? activePlayerId : 1;
     const result = await sendKodiCommand('Player.GoTo', { playerid: pid, to: 'next' }, true);
-    if (!result) sendKodiCommand('Input.ExecuteAction', { action: 'skipnext' }); // p. ej. TV en directo
+    if (!result) sendKodiCommand('Input.ExecuteAction', { action: 'skipnext' });
 }
 
 document.querySelectorAll('button[data-action]').forEach(button => {
-    if (button.dataset.action === 'Power') return; // tiene su propio manejador (pulsación larga)
+    if (button.dataset.action === 'Power') return;
     button.addEventListener('click', async () => {
         const action = button.dataset.action;
         let method = '';
@@ -243,9 +399,8 @@ document.querySelectorAll('button[data-action]').forEach(button => {
             case 'Left': method = 'Input.Left'; break;
             case 'Right': method = 'Input.Right'; break;
             case 'Select':
-                // Vídeo a pantalla completa: OK = Play/Pause. En los menús: OK = Seleccionar.
                 await Promise.all([refreshPlayerId(), refreshGuiState()]);
-                if (activePlayerId !== null && guiFullscreen) {
+                if (activePlayerId !== null && (guiFullscreen || activePlayerType === 'audio')) {
                     method = 'Player.PlayPause';
                     params = { playerid: activePlayerId };
                 } else {
@@ -255,10 +410,9 @@ document.querySelectorAll('button[data-action]').forEach(button => {
             case 'Back': method = 'Input.Back'; break;
             case 'Home': method = 'Input.Home'; break;
             case 'Info': method = 'Input.Info'; break;
-            case 'Party': method = 'Player.Open'; params = { item: { partymode: 'music' } }; break; // modo fiesta
+            case 'Party': method = 'Player.Open'; params = { item: { partymode: 'music' } }; break;
             case 'Stop': method = 'Player.Stop'; params = { playerid: activePlayerId !== null ? activePlayerId : 1 }; break;
             case 'Fullscreen':
-                // Alterna entre pantalla completa y vista previa (la reproducción continúa)
                 await refreshPlayerId();
                 if (activePlayerId === null) return;
                 method = 'GUI.SetFullscreen';
@@ -270,14 +424,15 @@ document.querySelectorAll('button[data-action]').forEach(button => {
             default: return;
         }
         await sendKodiCommand(method, params);
-        setTimeout(refreshGuiState, 500); // actualiza iconos tras el cambio
+        setTimeout(refreshGuiState, 500);
     });
 });
 
-// --- BOTÓN DE APAGADO ---
-// Pulsación corta: apagar Kodi · Mantenido más de 1 s: información del proceso de reproducción (códec)
+// =========================================
+// BOTÓN POWER (pulsación corta apaga, larga info)
+// =========================================
 const powerBtn = document.querySelector('button[data-action="Power"]');
-const POWER_HOLD_MS = 1000;
+const POWER_HOLD_MS = 500;
 let powerTimer = null;
 let powerHeld = false;
 let powerLastTouch = 0;
@@ -293,24 +448,23 @@ function powerPressStart() {
 
 function powerPressEnd() {
     clearTimeout(powerTimer);
-    if (powerHeld) setTimeout(() => { powerHeld = false; }, 500); // evita que el "click" posterior apague
+    if (powerHeld) setTimeout(() => { powerHeld = false; }, 500);
 }
 
 powerBtn.addEventListener('touchstart', () => { powerLastTouch = Date.now(); powerPressStart(); }, { passive: true });
 powerBtn.addEventListener('touchend', () => { powerLastTouch = Date.now(); powerPressEnd(); });
 powerBtn.addEventListener('touchcancel', powerPressEnd);
-// Ratón (y eventos de ratón emulados tras un toque, que se ignoran)
 powerBtn.addEventListener('mousedown', () => { if (Date.now() - powerLastTouch > 800) powerPressStart(); });
 powerBtn.addEventListener('mouseup', powerPressEnd);
 powerBtn.addEventListener('mouseleave', powerPressEnd);
 powerBtn.addEventListener('contextmenu', e => e.preventDefault());
 powerBtn.addEventListener('click', () => {
-    if (powerHeld) return; // fue una pulsación larga
+    if (powerHeld) return;
     sendKodiCommand('System.Shutdown');
 });
 
 // =========================================
-// LÓGICA DE LIVE TV (IPTV)
+// LIVE TV (IPTV)
 // =========================================
 const tvOverlay = document.getElementById('tv-overlay');
 const tvGroups = document.getElementById('tv-groups');
@@ -329,7 +483,7 @@ async function loadChannelGroups() {
     tvGroups.innerHTML = '<span style="color:white;">Cargando grupos...</span>';
     tvChannels.innerHTML = '';
     const groups = await sendKodiCommand('PVR.GetChannelGroups', { channeltype: 'tv' }, true);
-    
+
     if (groups && groups.channelgroups) {
         tvGroups.innerHTML = '';
         groups.channelgroups.forEach(group => {
@@ -352,18 +506,18 @@ async function loadChannelGroups() {
 async function loadChannels(groupId) {
     tvChannels.innerHTML = '<span style="color:white;">Cargando canales...</span>';
     const channels = await sendKodiCommand('PVR.GetChannels', { channelgroupid: groupId, properties: ['thumbnail', 'icon'] }, true);
-    
+
     if (channels && channels.channels) {
         tvChannels.innerHTML = '';
         channels.channels.forEach(channel => {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
-            
+
             const rawImg = channel.icon || channel.thumbnail;
             const imgUrl = getKodiImageUrl(rawImg);
             let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
-            
-            btn.innerHTML = `${imgHtml} <span>${cleanLabel(channel.label)}</span>`; 
+
+            btn.innerHTML = `${imgHtml} <span>${cleanLabel(channel.label)}</span>`;
             btn.onclick = () => {
                 sendKodiCommand('Player.Open', { item: { channelid: channel.channelid } });
                 tvOverlay.classList.add('hidden');
@@ -376,7 +530,7 @@ async function loadChannels(groupId) {
 }
 
 // =========================================
-// LÓGICA DE YOUTUBE
+// YOUTUBE
 // =========================================
 const ytOverlay = document.getElementById('yt-overlay');
 const ytItems = document.getElementById('yt-items');
@@ -406,7 +560,7 @@ async function loadYoutube(path, title) {
     ytTitle.innerText = cleanLabel(title);
     ytItems.innerHTML = '<span style="color:white;">Cargando...</span>';
 
-    if (ytHistory.length === 0 || ytHistory[ytHistory.length-1].path !== path) {
+    if (ytHistory.length === 0 || ytHistory[ytHistory.length - 1].path !== path) {
         ytHistory.push({ path: path, title: title });
     }
 
@@ -423,19 +577,19 @@ async function loadYoutube(path, title) {
         result.files.forEach(item => {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
-            
+
             const imgUrl = getKodiImageUrl(item.thumbnail);
             let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
             let cleanTitle = cleanLabel(item.label);
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
-            
+
             btn.onclick = () => {
                 if (cleanTitle.toLowerCase().includes('nueva búsqueda') || cleanTitle.toLowerCase().includes('new search')) {
                     loadYoutube(item.file, item.label);
                     setTimeout(() => {
                         const hiddenInput = document.getElementById('hidden-search');
-                        hiddenInput.value = ''; 
-                        hiddenInput.focus();    
+                        hiddenInput.value = '';
+                        hiddenInput.focus();
                     }, 600);
                     return;
                 }
@@ -455,7 +609,7 @@ async function loadYoutube(path, title) {
 }
 
 // =========================================
-// LÓGICA DE TECLADO EN TIEMPO REAL (TABLET -> TV)
+// TECLADO EN TIEMPO REAL (TABLET → TV)
 // =========================================
 const hiddenSearch = document.getElementById('hidden-search');
 
@@ -469,24 +623,22 @@ hiddenSearch.addEventListener('keydown', (e) => {
         if (!query) return;
 
         sendKodiCommand('Input.SendText', { text: query, done: true });
-        hiddenSearch.blur(); 
+        hiddenSearch.blur();
 
         setTimeout(() => {
             sendKodiCommand('Input.Select');
-
             setTimeout(() => {
                 if (ytHistory.length > 0) {
                     const currentPath = ytHistory[ytHistory.length - 1].path;
                     loadYoutube(currentPath, 'Resultados de búsqueda');
                 }
             }, 1500);
-            
         }, 1000);
     }
 });
 
 // =========================================
-// LÓGICA DE ARCHIVOS LOCALES (PELÍCULAS)
+// PELÍCULAS LOCALES
 // =========================================
 const localOverlay = document.getElementById('local-overlay');
 const localItems = document.getElementById('local-items');
@@ -494,12 +646,15 @@ const localBack = document.getElementById('local-back');
 const localTitle = document.getElementById('local-title');
 let localHistory = [];
 
-const LOCAL_PATH = 'F:/Users/Usuario/Videos/'; 
-
 document.getElementById('btn-local').addEventListener('click', () => {
     localOverlay.classList.remove('hidden');
     localHistory = [];
-    loadLocalFiles(LOCAL_PATH, 'Películas');
+    const path = getLocalPath();
+    if (!path) {
+        localItems.innerHTML = '<span style="color:white;">Configura la ruta de películas (mantén pulsado el título "Kodi").</span>';
+        return;
+    }
+    loadLocalFiles(path, 'Películas');
 });
 
 document.getElementById('close-local').addEventListener('click', () => {
@@ -518,52 +673,163 @@ async function loadLocalFiles(path, title) {
     localTitle.innerText = cleanLabel(title);
     localItems.innerHTML = '<span style="color:white;">Cargando...</span>';
 
-    if (localHistory.length === 0 || localHistory[localHistory.length-1].path !== path) {
+    if (localHistory.length === 0 || localHistory[localHistory.length - 1].path !== path) {
         localHistory.push({ path: path, title: title });
     }
-
     if (localHistory.length > 1) { localBack.classList.remove('hidden'); } else { localBack.classList.add('hidden'); }
 
     const result = await sendKodiCommand('Files.GetDirectory', {
         directory: path,
         media: 'video',
-        properties: ['title', 'thumbnail']
+        properties: ['title', 'thumbnail', 'art']
     }, true);
 
-    if (result && result.files) {
-        localItems.innerHTML = '';
-        result.files.forEach(item => {
-            const btn = document.createElement('button');
-            btn.className = 'channel-btn';
-            
-            let rawTitle = cleanLabel(item.label);
-            let cleanTitle = rawTitle.replace(/\.[^/.]+$/, ""); 
-            
-            let fallbackUrl = generateFallbackImage(cleanTitle);
-            
-            // Nota: Quitamos el style="object-fit: contain;" y dejamos que el CSS lo ajuste
-            btn.innerHTML = `<img src="${fallbackUrl}" loading="lazy"> <span>${rawTitle}</span>`;
-            
-            if (item.isFolder === false) {
-                getMoviePoster(cleanTitle).then(realPosterUrl => {
-                    if (realPosterUrl) {
-                        let imgEl = btn.querySelector('img');
-                        if (imgEl) imgEl.src = realPosterUrl; 
-                    }
-                });
-            }
-
-            btn.onclick = () => {
-                if (item.isFolder === true || item.filetype === 'directory') {
-                    loadLocalFiles(item.file, item.label);
-                } else {
-                    sendKodiCommand('Player.Open', { item: { file: item.file } });
-                    localOverlay.classList.add('hidden');
-                }
-            };
-            localItems.appendChild(btn);
-        });
-    } else {
+    if (!result || !result.files) {
         localItems.innerHTML = '<span style="color:white;">No se encontraron archivos o la ruta no es accesible.</span>';
+        return;
+    }
+
+    localItems.innerHTML = '';
+    result.files.forEach(item => {
+        const btn = document.createElement('button');
+        btn.className = 'channel-btn';
+
+        const rawTitle = cleanLabel(item.label);
+        const cleanTitle = rawTitle.replace(/\.[^/.]+$/, '');
+
+        // Fallback SVG: siempre visible mientras se resuelve el póster real
+        const fallbackUrl = generateFallbackImage(cleanTitle);
+        btn.innerHTML = `<img src="${fallbackUrl}"> <span>${rawTitle}</span>`;
+
+        if (item.isFolder === false) {
+            const imgEl = btn.querySelector('img');
+
+            // Aplica el póster SOLO si carga correctamente
+            const applyPoster = (url) => {
+                if (!url) return;
+                const probe = new Image();
+                probe.onload = () => { imgEl.src = url; };
+                probe.onerror = () => { /* mantener SVG de fallback */ };
+                probe.src = url;
+            };
+
+            // 1) Prioridad: miniatura que ya tiene Kodi (poster.jpg, .tbn, fanart)
+            const kodiThumb = getKodiImageUrl(item.thumbnail)
+                           || getKodiImageUrl(item.art && item.art.poster);
+
+            if (kodiThumb) {
+                const probe = new Image();
+                probe.onload = () => { imgEl.src = kodiThumb; };
+                probe.onerror = () => { getMoviePoster(cleanTitle).then(applyPoster); };
+                probe.src = kodiThumb;
+            } else {
+                // 2) Sin miniatura de Kodi → iTunes (con 3 candidatos y timeout)
+                getMoviePoster(cleanTitle).then(applyPoster);
+            }
+        }
+
+        btn.onclick = () => {
+            if (item.isFolder === true || item.filetype === 'directory') {
+                loadLocalFiles(item.file, item.label);
+            } else {
+                sendKodiCommand('Player.Open', { item: { file: item.file } });
+                localOverlay.classList.add('hidden');
+            }
+        };
+        localItems.appendChild(btn);
+    });
+}
+
+// =========================================
+// PANTALLA COMPLETA AL TOCAR CUALQUIER ZONA VACÍA
+// =========================================
+let suppressNextClick = false;
+
+function toggleBrowserFullscreen() {
+    const doc = document;
+    const el = document.documentElement;
+    const isFs = doc.fullscreenElement || doc.mozFullScreenElement || doc.webkitFullscreenElement;
+    if (!isFs) {
+        if (el.requestFullscreen) el.requestFullscreen();
+        else if (el.mozRequestFullScreen) el.mozRequestFullScreen();
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } else {
+        if (doc.exitFullscreen) doc.exitFullscreen();
+        else if (doc.mozCancelFullScreen) doc.mozCancelFullScreen();
+        else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
     }
 }
+
+document.addEventListener('click', (e) => {
+    if (suppressNextClick) return;
+    if (e.target.closest('button') ||
+        e.target.closest('input') ||
+        e.target.closest('label') ||
+        e.target.closest('#setup-overlay') ||
+        e.target.closest('#tv-overlay') ||
+        e.target.closest('#yt-overlay') ||
+        e.target.closest('#local-overlay')) {
+        return;
+    }
+    toggleBrowserFullscreen();
+});
+
+// =========================================
+// CONFIGURACIÓN INICIAL / RE-APERTURA
+// =========================================
+const setupOverlay = document.getElementById('setup-overlay');
+const setupIp = document.getElementById('setup-ip');
+const setupPort = document.getElementById('setup-port');
+const setupPath = document.getElementById('setup-path');
+const setupCancel = document.getElementById('setup-cancel');
+const setupSave = document.getElementById('setup-save');
+
+function openSetup() {
+    const cfg = KODI_CONFIG || defaultConfig();
+    setupIp.value = cfg.IP || '';
+    setupPort.value = cfg.PORT || '8080';
+    setupPath.value = cfg.LOCAL_PATH || '';
+    setupCancel.classList.toggle('hidden', !KODI_CONFIG);
+    setupOverlay.classList.remove('hidden');
+}
+
+function closeSetup() {
+    setupOverlay.classList.add('hidden');
+}
+
+setupSave.addEventListener('click', () => {
+    const ip = setupIp.value.trim();
+    const port = setupPort.value.trim() || '8080';
+    const path = setupPath.value.trim();
+    if (!ip) {
+        alert('Introduce la IP o nombre de Kodi.');
+        return;
+    }
+    persistConfig({ IP: ip, PORT: port, LOCAL_PATH: path });
+    closeSetup();
+    updateMediaTitle();
+    refreshGuiState();
+});
+
+setupCancel.addEventListener('click', closeSetup);
+
+// Mostrar setup si no hay config guardada
+if (!KODI_CONFIG) {
+    openSetup();
+}
+
+// Reabrir setup: mantener pulsado el título ~0.8 s
+const titleWrapper = document.getElementById('title-wrapper');
+let titlePressTimer = null;
+
+titleWrapper.addEventListener('touchstart', () => {
+    clearTimeout(titlePressTimer);
+    titlePressTimer = setTimeout(() => {
+        suppressNextClick = true;
+        setTimeout(() => { suppressNextClick = false; }, 600);
+        openSetup();
+    }, 800);
+}, { passive: true });
+titleWrapper.addEventListener('touchend', () => clearTimeout(titlePressTimer));
+titleWrapper.addEventListener('touchmove', () => clearTimeout(titlePressTimer));
+titleWrapper.addEventListener('touchcancel', () => clearTimeout(titlePressTimer));

@@ -9,7 +9,7 @@
 <body>
     <!-- Barra Superior -->
     <header class="top-bar">
-        <div class="title-wrapper">
+        <div class="title-wrapper" id="title-wrapper">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="kodi-icon">
                 <g fill="none" stroke="white" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
                     <polygon points="30,50 15,35 15,65" />
@@ -23,15 +23,15 @@
                 <span id="media-title">Kodi</span>
             </div>
         </div>
-        
-        <button class="btn-square power" data-action="Power" title="Pulsar: apagar · Mantener 1 s: información del reproductor">
+
+        <button class="btn-square power" data-action="Power" title="Pulsar: apagar · Mantener 0.5 s: información del reproductor">
             <svg viewBox="0 0 24 24"><path d="M16.56 5.44l-1.45 1.45C16.84 8.94 18 11.05 18 13.5 18 17.09 15.09 20 11.5 20S5 17.09 5 13.5c0-2.45 1.16-4.56 2.89-6.61L6.44 5.44C4.34 7.8 3 10.5 3 13.5 3 18.19 6.81 22 11.5 22s8.5-3.81 8.5-8.5c0-3-1.34-5.7-3.44-8.06zM10.5 2h2v10h-2z"/></svg>
         </button>
     </header>
 
     <!-- Contenedor Principal -->
     <main class="remote-container">
-        
+
         <!-- Botones de Acción (TV, YouTube y Películas) -->
         <div class="action-buttons">
             <button id="btn-livetv" class="btn-action">
@@ -63,38 +63,38 @@
         <!-- Bloque de Navegación (3x3) -->
         <div class="nav-grid">
             <button class="btn-square gray" data-action="Back">
-                <svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>
+                <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
             </button>
             <button class="btn-square blue" data-action="Up">
-                <span style="font-size: 8vmin;">▲</span>
+                <svg viewBox="0 0 24 24"><path d="M12 5L4 19h16L12 5z"/></svg>
             </button>
             <button class="btn-square gray" data-action="Home">
                 <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
             </button>
 
             <button class="btn-square blue" data-action="Left">
-                <span>◀</span>
+                <svg viewBox="0 0 24 24"><path d="M5 12L19 4v16L5 12z"/></svg>
             </button>
-            <button class="btn-square orange btn-ok" data-action="Select" title="OK / Play-Pause">
+            <button class="btn-square btn-ok" data-action="Select" title="OK / Play-Pause">
                 <span>OK</span>
-                <svg viewBox="0 0 24 24"><path d="M2 5v14l8-7L2 5zm11 0h3v14h-3V5zm6 0h3v14h-3V5z"/></svg>
+                <svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 4h16v16H4V4zm2 2v12h12V6H6z"/></svg>
             </button>
             <button class="btn-square blue" data-action="Right">
-                <span>▶</span>
+                <svg viewBox="0 0 24 24"><path d="M19 12L5 4v16l14-8z"/></svg>
             </button>
 
             <button class="btn-square gray" data-action="Info">
-                <span style="font-size: 8vmin;">ℹ</span>
+                <svg viewBox="0 0 24 24"><path d="M11 7h2v2h-2V7zm0 4h2v6h-2v-6zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
             </button>
             <button class="btn-square blue" data-action="Down">
-                <span style="font-size: 8vmin;">▼</span>
+                <svg viewBox="0 0 24 24"><path d="M12 19l8-14H4l8 14z"/></svg>
             </button>
             <button class="btn-square gray" data-action="Party" title="Modo fiesta">
                 <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
             </button>
         </div>
 
-        <!-- Bloque de Reproducción (1x3): Stop / Siguiente / Pantalla completa -->
+        <!-- Bloque de Reproducción (1x3) -->
         <div class="transport-grid">
             <button class="btn-square gray btn-fs" data-action="Fullscreen" title="Pantalla completa / vista previa">
                 <svg class="icon-enter" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
@@ -136,7 +136,7 @@
     <!-- Ventana Superpuesta para YouTube -->
     <div id="yt-overlay" class="hidden">
         <div class="overlay-header">
-            <button id="yt-back" class="hidden">⬅ Atrás</button>
+            <button id="yt-back" class="hidden">← Atrás</button>
             <span id="yt-title">YouTube</span>
             <button id="close-yt">✕</button>
         </div>
@@ -146,13 +146,34 @@
     <!-- Ventana Superpuesta para Archivos Locales (Películas) -->
     <div id="local-overlay" class="hidden">
         <div class="overlay-header">
-            <button id="local-back" class="hidden">⬅ Atrás</button>
+            <button id="local-back" class="hidden">← Atrás</button>
             <span id="local-title">Películas</span>
             <button id="close-local">✕</button>
         </div>
         <div id="local-items" class="channel-list"></div>
     </div>
 
+<div id="setup-overlay" class="hidden">
+        <div class="setup-panel">
+            <h2>Configuración</h2>
+            <p>Introduce los datos de conexión con Kodi.</p>
+            <div class="setup-row">
+                <label>IP
+                    <input type="text" id="setup-ip" placeholder="192.x.x.x" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                </label>
+                <label>Puerto
+                    <input type="text" id="setup-port" placeholder="8080" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                </label>
+            </div>
+            <label>Ruta de películas
+                <input type="text" id="setup-path" placeholder="F:/Users/Usuario/Videos/" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <div class="setup-buttons">
+                <button id="setup-cancel" class="hidden">Cancelar</button>
+                <button id="setup-save">Guardar</button>
+            </div>
+        </div>
+    </div>
     <!-- CAMPO DE TEXTO INVISIBLE PARA FORZAR EL TECLADO DE LA TABLET -->
     <input type="text" id="hidden-search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
 
