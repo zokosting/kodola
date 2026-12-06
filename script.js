@@ -1,7 +1,7 @@
 [UPDATE]
 // --- CONFIGURACIÓN ---
-const KODI_IP = '192.168.1.136';
-const KODI_PORT = '5050';
+const KODI_IP = '[UPDATE]';
+const KODI_PORT = '[UPDATE]';
 const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
 const KODI_IMG_URL = `http://${KODI_IP}:${KODI_PORT}/image/`;
 
@@ -102,6 +102,8 @@ async function sendKodiCommand(method, params = {}, returnData = false) {
 const mediaTitleEl = document.getElementById('media-title');
 const mediaDescEl = document.getElementById('media-desc');
 let epgCache = { key: '', desc: '', ts: 0 };
+let activePlayerId = null;   // id del reproductor activo (null = nada reproduciéndose)
+let guiFullscreen = false;   // true si Kodi está mostrando la reproducción a pantalla completa
 
 async function kodiRpc(method, params, id) {
     const response = await fetch(KODI_URL, {
@@ -138,6 +140,7 @@ async function updateMediaTitle() {
 
         if (dataPlayers.result && dataPlayers.result.length > 0) {
             const playerId = dataPlayers.result[0].playerid;
+            activePlayerId = playerId;
             const dataItem = await kodiRpc('Player.GetItem', {
                 playerid: playerId,
                 properties: ['title', 'showtitle', 'plot', 'plotoutline', 'tagline']
@@ -161,36 +164,97 @@ async function updateMediaTitle() {
                 setMediaText(title, cleanLabel(desc));
             }
         } else {
+            activePlayerId = null;
             setMediaText("Kodi", "");
         }
+        updateButtonModes();
     } catch (error) {}
 }
 setInterval(updateMediaTitle, 2000);
 updateMediaTitle();
 
+// --- ESTADO DE REPRODUCCIÓN / PANTALLA ---
+async function refreshPlayerId() {
+    try {
+        const data = await kodiRpc('Player.GetActivePlayers', undefined, 6);
+        activePlayerId = (data.result && data.result.length > 0) ? data.result[0].playerid : null;
+    } catch (e) {}
+}
+
+async function refreshGuiState() {
+    try {
+        const data = await kodiRpc('GUI.GetProperties', { properties: ['fullscreen'] }, 5);
+        if (data.result) guiFullscreen = !!data.result.fullscreen;
+    } catch (e) {}
+    updateButtonModes();
+}
+
+// OK pasa a mostrar Play/Pause cuando hay vídeo a pantalla completa;
+// el botón de pantalla completa cambia de icono según el estado.
+function updateButtonModes() {
+    const okBtn = document.querySelector('.btn-ok');
+    const fsBtn = document.querySelector('.btn-fs');
+    const playMode = activePlayerId !== null && guiFullscreen;
+    if (okBtn) { if (playMode) { okBtn.classList.add('playmode'); } else { okBtn.classList.remove('playmode'); } }
+    if (fsBtn) { if (guiFullscreen) { fsBtn.classList.add('is-fullscreen'); } else { fsBtn.classList.remove('is-fullscreen'); } }
+}
+setInterval(refreshGuiState, 2000);
+refreshGuiState();
+
 // --- MANEJADOR DE BOTONES DEL MANDO ---
+async function goNext() {
+    const pid = activePlayerId !== null ? activePlayerId : 1;
+    const result = await sendKodiCommand('Player.GoTo', { playerid: pid, to: 'next' }, true);
+    if (!result) sendKodiCommand('Input.ExecuteAction', { action: 'skipnext' }); // p. ej. TV en directo
+}
+
 document.querySelectorAll('button[data-action]').forEach(button => {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
         const action = button.dataset.action;
         let method = '';
         let params = {};
+
+        if (action === 'Next') {
+            await goNext();
+            setTimeout(updateMediaTitle, 800);
+            return;
+        }
+
         switch (action) {
             case 'Up': method = 'Input.Up'; break;
             case 'Down': method = 'Input.Down'; break;
             case 'Left': method = 'Input.Left'; break;
             case 'Right': method = 'Input.Right'; break;
-            case 'Select': method = 'Input.Select'; break; 
+            case 'Select':
+                // Vídeo a pantalla completa: OK = Play/Pause. En los menús: OK = Seleccionar.
+                await Promise.all([refreshPlayerId(), refreshGuiState()]);
+                if (activePlayerId !== null && guiFullscreen) {
+                    method = 'Player.PlayPause';
+                    params = { playerid: activePlayerId };
+                } else {
+                    method = 'Input.Select';
+                }
+                break;
             case 'Back': method = 'Input.Back'; break;
             case 'Home': method = 'Input.Home'; break;
             case 'Info': method = 'Input.Info'; break;
-            case 'Stop': method = 'Player.Stop'; params = { playerid: 1 }; break;
+            case 'ProcessInfo': method = 'Input.ExecuteAction'; params = { action: 'playerprocessinfo' }; break;
+            case 'Stop': method = 'Player.Stop'; params = { playerid: activePlayerId !== null ? activePlayerId : 1 }; break;
+            case 'Fullscreen':
+                // Alterna entre pantalla completa y vista previa (la reproducción continúa)
+                await refreshPlayerId();
+                if (activePlayerId === null) return;
+                method = 'GUI.SetFullscreen';
+                params = { fullscreen: 'toggle' };
+                break;
             case 'VolumeUp': method = 'Application.SetVolume'; params = { volume: 'increment' }; break;
             case 'VolumeDown': method = 'Application.SetVolume'; params = { volume: 'decrement' }; break;
             case 'Mute': method = 'Application.SetMute'; params = { mute: 'toggle' }; break;
             case 'Power': method = 'System.Shutdown'; break;
             default: return;
         }
-        sendKodiCommand(method, params);
+        await sendKodiCommand(method, params);
+        setTimeout(refreshGuiState, 500); // actualiza iconos tras el cambio
     });
 });
 

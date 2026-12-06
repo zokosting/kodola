@@ -63,8 +63,9 @@
             <button class="btn-square blue" data-action="Left">
                 <span>◀</span>
             </button>
-            <button class="btn-square orange" data-action="Select">
+            <button class="btn-square orange btn-ok" data-action="Select" title="OK / Play-Pause">
                 <span>OK</span>
+                <svg viewBox="0 0 24 24"><path d="M2 5v14l8-7L2 5zm11 0h3v14h-3V5zm6 0h3v14h-3V5z"/></svg>
             </button>
             <button class="btn-square blue" data-action="Right">
                 <span>▶</span>
@@ -76,8 +77,22 @@
             <button class="btn-square blue" data-action="Down">
                 <span style="font-size: 8vmin;">▼</span>
             </button>
-            <button class="btn-square gray" data-action="Stop">
+            <button class="btn-square gray" data-action="ProcessInfo" title="Información de Kodi (transmisión, vídeo, sonido, sistema)">
+                <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+            </button>
+        </div>
+
+        <!-- Bloque de Reproducción (1x3): Stop / Siguiente / Pantalla completa -->
+        <div class="transport-grid">
+            <button class="btn-square gray" data-action="Stop" title="Stop">
                 <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+            </button>
+            <button class="btn-square gray" data-action="Next" title="Siguiente">
+                <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+            <button class="btn-square gray btn-fs" data-action="Fullscreen" title="Pantalla completa / vista previa">
+                <svg class="icon-enter" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+                <svg class="icon-exit" viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>
             </button>
         </div>
 

@@ -137,7 +137,7 @@ html, body {
     align-self: center;
 }
 
-.audio-grid {
+.audio-grid, .transport-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     place-items: center;
@@ -173,6 +173,16 @@ html, body {
     line-height: 1;
     display: block;
 }
+
+/* OK: muestra Play/Pause cuando hay vídeo a pantalla completa */
+.btn-ok svg { display: none; width: 60%; height: 60%; }
+.btn-ok.playmode svg { display: block; }
+.btn-ok.playmode span { display: none; }
+
+/* Pantalla completa: el icono cambia según el estado */
+.btn-fs .icon-exit { display: none; }
+.btn-fs.is-fullscreen .icon-enter { display: none; }
+.btn-fs.is-fullscreen .icon-exit { display: block; }
 
 /* Botón de apagar */
 .power {
@@ -365,13 +375,14 @@ html, body {
 
 /* =========================================
    TABLETA EN HORIZONTAL
-   Izquierda: cruceta 3x3 | Derecha: secciones + volumen
+   Izquierda: cruceta 3x3 | Derecha: secciones + reproducción + volumen
+   (todos los bloques con botones de 18vmin y 1.5vmin de separación)
    ========================================= */
 @media (orientation: landscape) {
     .remote-container {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        grid-template-rows: 1fr 1fr;
+        grid-template-rows: 1fr auto auto auto 1fr; /* filas 1 y 5: espacio para centrar */
         column-gap: 4vw;
         flex-grow: 0;
         height: 100vh;
@@ -381,7 +392,7 @@ html, body {
     /* Mitad izquierda: bloque 3x3 compacto */
     .nav-grid {
         grid-column: 1;
-        grid-row: 1 / span 2;
+        grid-row: 1 / 6;
         align-self: center;
         justify-self: center;
         width: auto;
@@ -392,43 +403,60 @@ html, body {
         column-gap: 1.5vmin;
     }
 
-    .nav-grid .btn-square {
+    .nav-grid .btn-square,
+    .transport-grid .btn-square,
+    .audio-grid .btn-square {
         width: 18vmin;
         height: 18vmin;
         margin-bottom: 0;
     }
 
-    /* Mitad derecha, arriba: TV / YouTube / Películas */
+    /* Mitad derecha, fila 1: TV / YouTube / Películas */
     .action-buttons {
         grid-column: 2;
-        grid-row: 1;
-        align-self: end;
-        margin-bottom: 2vmin;
+        grid-row: 2;
+        display: grid;
+        grid-template-columns: repeat(3, 18vmin);
+        column-gap: 1.5vmin;
+        justify-content: center;
+        justify-self: center;
+        width: auto;
+        margin-bottom: 3vmin;
     }
 
     .btn-action {
-        height: 11vmin;
-        font-size: 3.2vmin;
+        flex-direction: column;
+        height: 12vmin;
+        font-size: 2.4vmin;
+        gap: 0;
+        padding: 0;
     }
 
     .btn-action svg {
-        width: 5vmin;
-        height: 5vmin;
+        width: 4.5vmin;
+        height: 4.5vmin;
+        margin-bottom: 0.6vmin;
     }
 
-    /* Mitad derecha, abajo: volumen */
+    /* Mitad derecha, fila 2: Stop / Siguiente / Pantalla completa */
+    .transport-grid {
+        grid-column: 2;
+        grid-row: 3;
+        justify-self: center;
+        width: auto;
+        grid-template-columns: repeat(3, 18vmin);
+        column-gap: 1.5vmin;
+        margin-bottom: 1.5vmin;
+    }
+
+    /* Mitad derecha, fila 3: volumen */
     .audio-grid {
         grid-column: 2;
-        grid-row: 2;
-        align-self: start;
-        width: 100%;
-        margin-top: 2vmin;
-    }
-
-    .audio-grid .btn-square {
-        width: 16vmin;
-        height: 16vmin;
-        margin-bottom: 0;
+        grid-row: 4;
+        justify-self: center;
+        width: auto;
+        grid-template-columns: repeat(3, 18vmin);
+        column-gap: 1.5vmin;
     }
 
     .title-wrapper {
