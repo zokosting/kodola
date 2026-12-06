@@ -35,8 +35,26 @@ html, body {
 .title-wrapper {
     display: flex;
     align-items: center;
-    gap: 2vmin;
     max-width: 75%;
+}
+
+/* Bloque de texto: descripción (arriba) + título en negrita (abajo) */
+.title-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0; /* permite que el texto se recorte con "..." */
+}
+
+#media-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 2.6vmin;
+    font-weight: normal;
+    line-height: 1.25;
+    margin-bottom: 0.8vmin;
 }
 
 .kodi-icon {
@@ -46,12 +64,13 @@ html, body {
     stroke: white;
     stroke-width: 6px;
     flex-shrink: 0;
+    margin-right: 4vmin; /* espacio entre el icono y el texto */
 }
 
 #media-title {
     color: white;
     font-size: 5vmin;
-    font-weight: normal;
+    font-weight: bold;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -185,7 +204,7 @@ html, body {
 
 /* --- COLORES --- */
 .gray { background-color: #e0e0e0; color: #333; }
-.blue { background-color: #00aecf; color: white; }
+.blue { background-color: #33B5E5; color: white; }
 .orange { background-color: #7a5adc; color: white; }
 .orange span { font-size: 4.25vmin; } 
 .dark { background-color: #333; color: #e0e0e0; margin-bottom: 6vmin; }
@@ -342,4 +361,77 @@ html, body {
     border: none;
     outline: none;
     background: transparent;
+}
+
+/* =========================================
+   TABLETA EN HORIZONTAL
+   Izquierda: cruceta 3x3 | Derecha: secciones + volumen
+   ========================================= */
+@media (orientation: landscape) {
+    .remote-container {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        column-gap: 4vw;
+        flex-grow: 0;
+        height: 100vh;
+        padding: 26vh 5vw 3vh 5vw; /* deja libre la barra cian */
+    }
+
+    /* Mitad izquierda: bloque 3x3 compacto */
+    .nav-grid {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        align-self: center;
+        justify-self: center;
+        width: auto;
+        margin-bottom: 0;
+        grid-template-columns: repeat(3, 18vmin);
+        grid-template-rows: repeat(3, 18vmin);
+        row-gap: 1.5vmin;
+        column-gap: 1.5vmin;
+    }
+
+    .nav-grid .btn-square {
+        width: 18vmin;
+        height: 18vmin;
+        margin-bottom: 0;
+    }
+
+    /* Mitad derecha, arriba: TV / YouTube / Películas */
+    .action-buttons {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: end;
+        margin-bottom: 2vmin;
+    }
+
+    .btn-action {
+        height: 11vmin;
+        font-size: 3.2vmin;
+    }
+
+    .btn-action svg {
+        width: 5vmin;
+        height: 5vmin;
+    }
+
+    /* Mitad derecha, abajo: volumen */
+    .audio-grid {
+        grid-column: 2;
+        grid-row: 2;
+        align-self: start;
+        width: 100%;
+        margin-top: 2vmin;
+    }
+
+    .audio-grid .btn-square {
+        width: 16vmin;
+        height: 16vmin;
+        margin-bottom: 0;
+    }
+
+    .title-wrapper {
+        max-width: 70%;
+    }
 }

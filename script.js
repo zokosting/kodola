@@ -1,7 +1,7 @@
 [UPDATE]
 // --- CONFIGURACIÓN ---
-const KODI_IP = '[UPDATE]';
-const KODI_PORT = '[UPDATE]';
+const KODI_IP = '192.168.1.136';
+const KODI_PORT = '5050';
 const KODI_URL = `http://${KODI_IP}:${KODI_PORT}/jsonrpc`;
 const KODI_IMG_URL = `http://${KODI_IP}:${KODI_PORT}/image/`;
 
@@ -98,35 +98,70 @@ async function sendKodiCommand(method, params = {}, returnData = false) {
     return null;
 }
 
-// --- FUNCIÓN: MOSTRAR TÍTULO ---
+// --- FUNCIÓN: MOSTRAR TÍTULO Y DESCRIPCIÓN ---
+const mediaTitleEl = document.getElementById('media-title');
+const mediaDescEl = document.getElementById('media-desc');
+let epgCache = { key: '', desc: '', ts: 0 };
+
+async function kodiRpc(method, params, id) {
+    const response = await fetch(KODI_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', method: method, params: params, id: id })
+    });
+    return response.json();
+}
+
+// Descripción del programa que se emite ahora en un canal (guía EPG)
+async function getEpgNow(channelId) {
+    try {
+        const data = await kodiRpc('PVR.GetBroadcasts', {
+            channelid: channelId,
+            properties: ['title', 'plot', 'plotoutline', 'isactive']
+        }, 4);
+        const list = (data.result && data.result.broadcasts) ? data.result.broadcasts : [];
+        const current = list.find(b => b.isactive);
+        if (current) return current.plot || current.plotoutline || '';
+    } catch (e) {}
+    return '';
+}
+
+function setMediaText(title, desc) {
+    if (mediaTitleEl.textContent !== title) mediaTitleEl.textContent = title;
+    if (mediaDescEl.textContent !== desc) mediaDescEl.textContent = desc;
+    if (desc) { mediaDescEl.classList.remove('hidden'); } else { mediaDescEl.classList.add('hidden'); }
+}
+
 async function updateMediaTitle() {
     try {
-        const responsePlayers = await fetch(KODI_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ jsonrpc: '2.0', method: 'Player.GetActivePlayers', id: 2 })
-        });
-        const dataPlayers = await responsePlayers.json();
+        const dataPlayers = await kodiRpc('Player.GetActivePlayers', undefined, 2);
 
         if (dataPlayers.result && dataPlayers.result.length > 0) {
             const playerId = dataPlayers.result[0].playerid;
-            const responseItem = await fetch(KODI_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    jsonrpc: '2.0', method: 'Player.GetItem',
-                    params: { playerid: playerId, properties: ['title', 'showtitle'] }, id: 3
-                })
-            });
-            const dataItem = await responseItem.json();
+            const dataItem = await kodiRpc('Player.GetItem', {
+                playerid: playerId,
+                properties: ['title', 'showtitle', 'plot', 'plotoutline', 'tagline']
+            }, 3);
+
             if (dataItem.result && dataItem.result.item) {
                 const item = dataItem.result.item;
                 let title = item.title || item.label || "Reproduciendo";
                 if (item.showtitle) title = item.showtitle + " - " + title;
-                document.getElementById('media-title').innerText = cleanLabel(title);
+                title = cleanLabel(title);
+
+                // Descripción: la del propio elemento y, si es TV en directo sin ella, la de la guía EPG
+                let desc = item.plot || item.plotoutline || item.tagline || '';
+                if (!desc && item.type === 'channel' && item.id > 0) {
+                    const key = item.id + '|' + title;
+                    if (epgCache.key !== key || Date.now() - epgCache.ts > 60000) {
+                        epgCache = { key: key, desc: await getEpgNow(item.id), ts: Date.now() };
+                    }
+                    desc = epgCache.desc;
+                }
+                setMediaText(title, cleanLabel(desc));
             }
         } else {
-            document.getElementById('media-title').innerText = "Kodi";
+            setMediaText("Kodi", "");
         }
     } catch (error) {}
 }
