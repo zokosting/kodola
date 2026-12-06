@@ -143,7 +143,7 @@ async function updateMediaTitle() {
             activePlayerId = playerId;
             const dataItem = await kodiRpc('Player.GetItem', {
                 playerid: playerId,
-                properties: ['title', 'showtitle', 'plot', 'plotoutline', 'tagline']
+                properties: ['title', 'showtitle', 'plot', 'plotoutline', 'tagline', 'file']
             }, 3);
 
             if (dataItem.result && dataItem.result.item) {
@@ -162,10 +162,12 @@ async function updateMediaTitle() {
                     desc = epgCache.desc;
                 }
                 setMediaText(title, cleanLabel(desc));
+                setActiveSection(item);
             }
         } else {
             activePlayerId = null;
             setMediaText("Kodi", "");
+            setActiveSection(null);
         }
         updateButtonModes();
     } catch (error) {}
@@ -198,6 +200,21 @@ function updateButtonModes() {
     if (okBtn) { if (playMode) { okBtn.classList.add('playmode'); } else { okBtn.classList.remove('playmode'); } }
     if (fsBtn) { if (guiFullscreen) { fsBtn.classList.add('is-fullscreen'); } else { fsBtn.classList.remove('is-fullscreen'); } }
 }
+// Resalta la sección (Películas / TV / Vídeos) a la que pertenece lo que se está reproduciendo
+function setActiveSection(item) {
+    let section = '';
+    if (item) {
+        if (item.type === 'channel') section = 'btn-livetv';
+        else if (item.file && item.file.indexOf('plugin://plugin.video.youtube') === 0) section = 'btn-youtube';
+        else if (item.file) section = 'btn-local';
+    }
+    ['btn-livetv', 'btn-youtube', 'btn-local'].forEach(id => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        if (id === section) { b.classList.add('section-active'); } else { b.classList.remove('section-active'); }
+    });
+}
+
 setInterval(refreshGuiState, 2000);
 refreshGuiState();
 
@@ -209,6 +226,7 @@ async function goNext() {
 }
 
 document.querySelectorAll('button[data-action]').forEach(button => {
+    if (button.dataset.action === 'Power') return; // tiene su propio manejador (pulsación larga)
     button.addEventListener('click', async () => {
         const action = button.dataset.action;
         let method = '';
@@ -238,7 +256,7 @@ document.querySelectorAll('button[data-action]').forEach(button => {
             case 'Back': method = 'Input.Back'; break;
             case 'Home': method = 'Input.Home'; break;
             case 'Info': method = 'Input.Info'; break;
-            case 'ProcessInfo': method = 'Input.ExecuteAction'; params = { action: 'playerprocessinfo' }; break;
+            case 'Party': method = 'Player.Open'; params = { item: { partymode: 'music' } }; break; // modo fiesta
             case 'Stop': method = 'Player.Stop'; params = { playerid: activePlayerId !== null ? activePlayerId : 1 }; break;
             case 'Fullscreen':
                 // Alterna entre pantalla completa y vista previa (la reproducción continúa)
@@ -250,12 +268,46 @@ document.querySelectorAll('button[data-action]').forEach(button => {
             case 'VolumeUp': method = 'Application.SetVolume'; params = { volume: 'increment' }; break;
             case 'VolumeDown': method = 'Application.SetVolume'; params = { volume: 'decrement' }; break;
             case 'Mute': method = 'Application.SetMute'; params = { mute: 'toggle' }; break;
-            case 'Power': method = 'System.Shutdown'; break;
             default: return;
         }
         await sendKodiCommand(method, params);
         setTimeout(refreshGuiState, 500); // actualiza iconos tras el cambio
     });
+});
+
+// --- BOTÓN DE APAGADO ---
+// Pulsación corta: apagar Kodi · Mantenido más de 1 s: información del proceso de reproducción (códec)
+const powerBtn = document.querySelector('button[data-action="Power"]');
+const POWER_HOLD_MS = 1000;
+let powerTimer = null;
+let powerHeld = false;
+let powerLastTouch = 0;
+
+function powerPressStart() {
+    clearTimeout(powerTimer);
+    powerTimer = setTimeout(() => {
+        powerHeld = true;
+        if (navigator.vibrate) navigator.vibrate(50);
+        sendKodiCommand('Input.ExecuteAction', { action: 'playerprocessinfo' });
+    }, POWER_HOLD_MS);
+}
+
+function powerPressEnd() {
+    clearTimeout(powerTimer);
+    if (powerHeld) setTimeout(() => { powerHeld = false; }, 500); // evita que el "click" posterior apague
+}
+
+powerBtn.addEventListener('touchstart', () => { powerLastTouch = Date.now(); powerPressStart(); }, { passive: true });
+powerBtn.addEventListener('touchend', () => { powerLastTouch = Date.now(); powerPressEnd(); });
+powerBtn.addEventListener('touchcancel', powerPressEnd);
+// Ratón (y eventos de ratón emulados tras un toque, que se ignoran)
+powerBtn.addEventListener('mousedown', () => { if (Date.now() - powerLastTouch > 800) powerPressStart(); });
+powerBtn.addEventListener('mouseup', powerPressEnd);
+powerBtn.addEventListener('mouseleave', powerPressEnd);
+powerBtn.addEventListener('contextmenu', e => e.preventDefault());
+powerBtn.addEventListener('click', () => {
+    if (powerHeld) return; // fue una pulsación larga
+    sendKodiCommand('System.Shutdown');
 });
 
 // =========================================

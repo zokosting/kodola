@@ -1,3 +1,11 @@
+@font-face {
+    font-family: 'MC360';
+    src: local('MC360'),
+         url('fonts/mc360.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+}
+
 * {
     box-sizing: border-box;
     margin: 0;
@@ -40,6 +48,7 @@ html, body {
 
 /* Bloque de texto: descripción (arriba) + título en negrita (abajo) */
 .title-text {
+    font-family: 'MC360', sans-serif;
     display: flex;
     flex-direction: column;
     min-width: 0; /* permite que el texto se recorte con "..." */
@@ -85,44 +94,50 @@ html, body {
     padding: 0 10vw 4vh 10vw;
 }
 
-/* --- BOTONES DE ACCIÓN (TV, YOUTUBE, PELÍCULAS) --- */
+/* --- BOTONES DE SECCIONES (PELÍCULAS, TV, VÍDEOS) --- */
 .action-buttons {
     display: flex;
     justify-content: space-between;
     width: 100%;
     margin-bottom: 7vmin;
-    gap: 1.5vmin;
+    padding: 2vmin 0;
+    background-color: #2b2b36;
 }
 
 .btn-action {
-    flex: 1; 
-    height: 8vmin;
-    background-color: #444;
-    color: white;
-    border: none;
-    border-radius: 2.5vmin;
-    font-size: 2.8vmin; 
-    font-weight: bold;
+    flex: 1;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1vmin; 
+    padding: 1vmin 0;
+    background: none;
+    border: none;
+    color: #e0e0e0;
+    font-size: 2.8vmin;
+    font-weight: normal;
+    text-transform: uppercase;
+    letter-spacing: 0.1vmin;
     cursor: pointer;
-    box-shadow: 0 1vmin 9vmin rgba(0,0,0,0.2);
-    transition: transform 0.1s, filter 0.1s;
-    padding: 0 1vmin; 
+    transition: color 0.15s, transform 0.1s;
 }
 
 .btn-action svg {
-    width: 4.5vmin;
-    height: 4.5vmin;
+    width: 8vmin;
+    height: 8vmin;
+    margin-bottom: 1vmin;
     fill: currentColor;
-    flex-shrink: 0; 
+    flex-shrink: 0;
+}
+
+/* Sección en uso (la que está sonando) y pulsación */
+.btn-action.section-active,
+.btn-action:active {
+    color: #0f88b8;
 }
 
 .btn-action:active {
     transform: scale(0.95);
-    filter: brightness(0.8);
 }
 
 /* --- CUADRÍCULAS --- */
@@ -411,7 +426,7 @@ html, body {
         margin-bottom: 0;
     }
 
-    /* Mitad derecha, fila 1: TV / YouTube / Películas */
+    /* Mitad derecha, fila 1: Películas / TV / Vídeos */
     .action-buttons {
         grid-column: 2;
         grid-row: 2;
@@ -422,23 +437,21 @@ html, body {
         justify-self: center;
         width: auto;
         margin-bottom: 3vmin;
+        padding: 1.5vmin 0;
     }
 
     .btn-action {
-        flex-direction: column;
-        height: 12vmin;
         font-size: 2.4vmin;
-        gap: 0;
         padding: 0;
     }
 
     .btn-action svg {
-        width: 4.5vmin;
-        height: 4.5vmin;
-        margin-bottom: 0.6vmin;
+        width: 7vmin;
+        height: 7vmin;
+        margin-bottom: 0.8vmin;
     }
 
-    /* Mitad derecha, fila 2: Stop / Siguiente / Pantalla completa */
+    /* Mitad derecha, fila 2: Pantalla completa / Stop / Siguiente */
     .transport-grid {
         grid-column: 2;
         grid-row: 3;

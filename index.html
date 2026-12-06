@@ -24,7 +24,7 @@
             </div>
         </div>
         
-        <button class="btn-square power" data-action="Power">
+        <button class="btn-square power" data-action="Power" title="Pulsar: apagar · Mantener 1 s: información del reproductor">
             <svg viewBox="0 0 24 24"><path d="M16.56 5.44l-1.45 1.45C16.84 8.94 18 11.05 18 13.5 18 17.09 15.09 20 11.5 20S5 17.09 5 13.5c0-2.45 1.16-4.56 2.89-6.61L6.44 5.44C4.34 7.8 3 10.5 3 13.5 3 18.19 6.81 22 11.5 22s8.5-3.81 8.5-8.5c0-3-1.34-5.7-3.44-8.06zM10.5 2h2v10h-2z"/></svg>
         </button>
     </header>
@@ -34,17 +34,29 @@
         
         <!-- Botones de Acción (TV, YouTube y Películas) -->
         <div class="action-buttons">
-            <button id="btn-livetv" class="btn-action dark">
-                <svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg>
+            <button id="btn-local" class="btn-action">
+                <svg viewBox="0 0 48 48" fill-rule="evenodd"><path d="M6 6h36a2 2 0 0 1 2 2v32a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6.5 8.5h3.5v3.5h-3.5zM38 8.5h3.5v3.5h-3.5zM6.5 15.5h3.5v3.5h-3.5zM38 15.5h3.5v3.5h-3.5zM6.5 22.5h3.5v3.5h-3.5zM38 22.5h3.5v3.5h-3.5zM6.5 29.5h3.5v3.5h-3.5zM38 29.5h3.5v3.5h-3.5zM6.5 36.5h3.5v3.5h-3.5zM38 36.5h3.5v3.5h-3.5zM14 8h20v13h-20zM14 27h20v13h-20z"/></svg>
+                <span>Películas</span>
+            </button>
+            <button id="btn-livetv" class="btn-action">
+                <svg viewBox="0 0 48 48" fill-rule="evenodd">
+                    <path d="M8 14h32a3 3 0 0 1 3 3v22a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V17a3 3 0 0 1 3-3zM9 18h22v20h-22zM37 20.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6zM37 26.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6z"/>
+                    <path d="M16 5l8 8 8-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
                 <span>TV</span>
             </button>
-            <button id="btn-youtube" class="btn-action dark">
-                <svg viewBox="0 0 24 24"><path d="M10 16.5l6-4.5-6-4.5v9zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
-                <span>YouTube</span>
-            </button>
-            <button id="btn-local" class="btn-action dark">
-                <svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg>
-                <span>Películas</span>
+            <button id="btn-youtube" class="btn-action">
+                <svg viewBox="0 0 48 48">
+                    <defs>
+                        <mask id="yt-tube-mask">
+                            <rect width="48" height="48" fill="#fff"/>
+                            <text x="24" y="37" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="13" textLength="30" lengthAdjust="spacingAndGlyphs" fill="#000">Tube</text>
+                        </mask>
+                    </defs>
+                    <text x="24" y="17" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="13" textLength="22" lengthAdjust="spacingAndGlyphs">You</text>
+                    <rect x="5" y="21" width="38" height="21" rx="6" mask="url(#yt-tube-mask)"/>
+                </svg>
+                <span>Vídeos</span>
             </button>
         </div>
 
@@ -77,22 +89,22 @@
             <button class="btn-square blue" data-action="Down">
                 <span style="font-size: 8vmin;">▼</span>
             </button>
-            <button class="btn-square gray" data-action="ProcessInfo" title="Información de Kodi (transmisión, vídeo, sonido, sistema)">
-                <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+            <button class="btn-square gray" data-action="Party" title="Modo fiesta">
+                <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
             </button>
         </div>
 
         <!-- Bloque de Reproducción (1x3): Stop / Siguiente / Pantalla completa -->
         <div class="transport-grid">
+            <button class="btn-square gray btn-fs" data-action="Fullscreen" title="Pantalla completa / vista previa">
+                <svg class="icon-enter" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+                <svg class="icon-exit" viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>
+            </button>
             <button class="btn-square gray" data-action="Stop" title="Stop">
                 <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
             </button>
             <button class="btn-square gray" data-action="Next" title="Siguiente">
                 <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
-            </button>
-            <button class="btn-square gray btn-fs" data-action="Fullscreen" title="Pantalla completa / vista previa">
-                <svg class="icon-enter" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
-                <svg class="icon-exit" viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>
             </button>
         </div>
 
