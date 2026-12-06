@@ -44,6 +44,13 @@ if (storedCfg) applyConfig(storedCfg);
 // =========================================
 // UTILIDADES
 // =========================================
+function fetchWithTimeout(url, ms) {
+    return Promise.race([
+        fetch(url),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+    ]);
+}
+
 function cleanLabel(text) {
     if (!text) return '';
     return text.replace(/\[.*?\]/g, '').trim();
@@ -96,20 +103,13 @@ async function getMoviePoster(title) {
     const candidates = [
         itunesUrl,
         `https://api.allorigins.win/raw?url=${encodeURIComponent(itunesUrl)}`,
-        `https://corsproxy.io/?${encodeURIComponent(itunesUrl)}`
+        `https://corsproxy.io/?${encodeURIComponent(itunesUrl)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(itunesUrl)}`
     ];
-
-    // Firefox 52 no tiene AbortController → Promise.race con timeout manual
-    function fetchWithTimeout(url, ms) {
-        return Promise.race([
-            fetch(url),
-            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
-        ]);
-    }
 
     for (let i = 0; i < candidates.length; i++) {
         try {
-            const res = await fetchWithTimeout(candidates[i], 3500);
+            const res = await fetchWithTimeout(candidates[i], 4000);
             if (!res.ok) continue;
             const data = await res.json();
             if (data.resultCount > 0 && data.results[0].artworkUrl100) {
@@ -124,36 +124,16 @@ async function getMoviePoster(title) {
 }
 
 // =========================================
-// METADATOS EN VIVO DE RADIOS (emisora.org.es)
+// METADATOS EN VIVO DE RADIOS (API instant.audio)
 // =========================================
-const EMISORA_SLUGS = {
-    'radio 3': 'radio-3',
-    'radio 3 (rne)': 'radio-3',
-    'radio nacional': 'radio-nacional',
-    'rne': 'radio-nacional',
-    'radio clasica': 'radio-clasica',
-    'radio clásica': 'radio-clasica',
-    'cope': 'cope',
-    'cadena ser': 'cadena-ser',
-    'ser': 'cadena-ser',
-    'onda cero': 'onda-cero',
-    'los 40': 'los40',
-    'los40': 'los40',
-    'los 40 principales': 'los40',
-    'radio marca': 'radio-marca',
-    'marca': 'radio-marca',
-    'europa fm': 'europa-fm',
-    'kiss fm': 'kiss-fm',
-    'rock fm': 'rock-fm',
-    'megastar': 'megastar-fm',
-    'esradio': 'esradio',
-    'es radio': 'esradio',
-    'radio intereconomia': 'radio-intereconomia',
-    'radio inter': 'radio-inter',
-    'canal sur radio': 'canal-sur-radio',
-    'rac 1': 'rac-1',
-    'rac1': 'rac-1',
-    'catalunya radio': 'catalunya-radio'
+const EMISORA_API_IDS = {
+    'radio 3': 38,
+    'radio clasica': 36,
+    'radio nacional': 35,
+    'cope': 10,
+    'cadena ser': 4,
+    'onda cero': 17,
+    'los 40': 14
 };
 
 const RADIO_META_TTL = 30000;
@@ -166,34 +146,28 @@ function normalizeStationName(name) {
 }
 
 async function fetchRadioMetadata(stationName) {
-    const slug = EMISORA_SLUGS[normalizeStationName(stationName)];
-    if (!slug) return null;
+    const stationId = EMISORA_API_IDS[normalizeStationName(stationName)];
+    if (!stationId) return null; 
 
-    const pageUrl = `https://emisora.org.es/${slug}/`;
-    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(pageUrl)}`;
+    const apiUrl = `https://api.instant.audio/data/streams/${stationId}/radio-3`;
+    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(apiUrl)}`;
 
     try {
-        const res = await fetch(proxyUrl);
+        const res = await fetchWithTimeout(proxyUrl, 3500);
         if (!res.ok) return null;
-        const html = await res.text();
+        const data = await res.json();
 
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, 'text/html');
-        const meta = doc.querySelector('.playlist__metadata');
-        if (!meta) return null;
-
-        const songEl = meta.querySelector('.playlist__song-name');
-        const artistEl = meta.querySelector('.playlist__artist-name');
-        const song = songEl ? songEl.textContent.trim() : '';
-        const artist = artistEl ? artistEl.textContent.trim() : '';
-
-        if (artist && song) return `${artist} — ${song}`;
-        if (song) return song;
-        if (artist) return artist;
-        return null;
+        if (data) {
+            if (data.current_track && data.current_track.artist && data.current_track.title) {
+                return `${data.current_track.artist} — ${data.current_track.title}`;
+            }
+            if (data.current_track && data.current_track.title) return data.current_track.title;
+            if (data.title) return data.title;
+        }
     } catch (e) {
-        return null;
+        console.warn("Timeout obteniendo metadatos de radio:", e);
     }
+    return null;
 }
 
 async function getRadioMetadata(stationName) {
@@ -289,26 +263,31 @@ async function updateMediaTitle() {
 
                 let desc = item.plot || item.plotoutline || item.tagline || '';
 
-                // TV en directo sin descripción → EPG
+                // 1. Mostrar título e info base INMEDIATAMENTE (evita que se quede en blanco)
+                setMediaText(title, cleanLabel(desc));
+                setActiveSection(item);
+
+                // 2. Buscar EPG o Info de Radio en SEGUNDO PLANO (asíncrono)
                 if (!desc && item.type === 'channel' && item.id > 0) {
                     const key = item.id + '|' + title;
                     if (epgCache.key !== key || Date.now() - epgCache.ts > 60000) {
-                        epgCache = { key: key, desc: await getEpgNow(item.id), ts: Date.now() };
+                        getEpgNow(item.id).then(epgDesc => {
+                            epgCache = { key: key, desc: epgDesc, ts: Date.now() };
+                            if (epgDesc) setMediaText(title, cleanLabel(epgDesc));
+                        });
+                    } else if (epgCache.desc) {
+                        setMediaText(title, cleanLabel(epgCache.desc));
                     }
-                    desc = epgCache.desc;
                 }
 
-                // Radio sin descripción → metadatos en vivo (emisora.org.es)
                 if (!desc && item.type === 'channel') {
                     const stationLabel = item.title || item.label || '';
-                    if (stationLabel && EMISORA_SLUGS[normalizeStationName(stationLabel)]) {
-                        const radio = await getRadioMetadata(stationLabel);
-                        if (radio) desc = radio;
+                    if (stationLabel && EMISORA_API_IDS[normalizeStationName(stationLabel)]) {
+                        getRadioMetadata(stationLabel).then(radio => {
+                            if (radio) setMediaText(title, cleanLabel(radio));
+                        });
                     }
                 }
-
-                setMediaText(title, cleanLabel(desc));
-                setActiveSection(item);
             }
         } else {
             activePlayerId = null;
@@ -577,15 +556,17 @@ async function loadYoutube(path, title) {
         result.files.forEach(item => {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
-
+            
             const imgUrl = getKodiImageUrl(item.thumbnail);
             let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
             let cleanTitle = cleanLabel(item.label);
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
-
+            
             btn.onclick = () => {
                 if (cleanTitle.toLowerCase().includes('nueva búsqueda') || cleanTitle.toLowerCase().includes('new search')) {
+                    // 1. Navegamos en Kodi para abrir SU teclado
                     loadYoutube(item.file, item.label);
+                    // 2. Abrimos el teclado de la tablet
                     setTimeout(() => {
                         const hiddenInput = document.getElementById('hidden-search');
                         hiddenInput.value = '';
@@ -613,27 +594,26 @@ async function loadYoutube(path, title) {
 // =========================================
 const hiddenSearch = document.getElementById('hidden-search');
 
+// Al escribir, actualizamos el teclado de Kodi en tiempo real
 hiddenSearch.addEventListener('input', (e) => {
     sendKodiCommand('Input.SendText', { text: e.target.value, done: false });
 });
 
+// Al pulsar ENTER en la tablet
 hiddenSearch.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
         const query = e.target.value;
         if (!query) return;
 
+        // 1. Enviamos el texto final y damos a Enter en Kodi (cierra su teclado)
         sendKodiCommand('Input.SendText', { text: query, done: true });
-        hiddenSearch.blur();
+        hiddenSearch.blur(); // Cierra teclado tablet
 
+        // 2. Esperamos un momento a que Kodi procese y mostramos resultados en tablet
         setTimeout(() => {
-            sendKodiCommand('Input.Select');
-            setTimeout(() => {
-                if (ytHistory.length > 0) {
-                    const currentPath = ytHistory[ytHistory.length - 1].path;
-                    loadYoutube(currentPath, 'Resultados de búsqueda');
-                }
-            }, 1500);
-        }, 1000);
+            const searchPath = `plugin://plugin.video.youtube/search/?q=${encodeURIComponent(query)}`;
+            loadYoutube(searchPath, `Resultados: ${query}`);
+        }, 1500);
     }
 });
 
@@ -697,23 +677,20 @@ async function loadLocalFiles(path, title) {
         const rawTitle = cleanLabel(item.label);
         const cleanTitle = rawTitle.replace(/\.[^/.]+$/, '');
 
-        // Fallback SVG: siempre visible mientras se resuelve el póster real
         const fallbackUrl = generateFallbackImage(cleanTitle);
         btn.innerHTML = `<img src="${fallbackUrl}"> <span>${rawTitle}</span>`;
 
         if (item.isFolder === false) {
             const imgEl = btn.querySelector('img');
 
-            // Aplica el póster SOLO si carga correctamente
             const applyPoster = (url) => {
                 if (!url) return;
                 const probe = new Image();
                 probe.onload = () => { imgEl.src = url; };
-                probe.onerror = () => { /* mantener SVG de fallback */ };
+                probe.onerror = () => { };
                 probe.src = url;
             };
 
-            // 1) Prioridad: miniatura que ya tiene Kodi (poster.jpg, .tbn, fanart)
             const kodiThumb = getKodiImageUrl(item.thumbnail)
                            || getKodiImageUrl(item.art && item.art.poster);
 
@@ -723,7 +700,6 @@ async function loadLocalFiles(path, title) {
                 probe.onerror = () => { getMoviePoster(cleanTitle).then(applyPoster); };
                 probe.src = kodiThumb;
             } else {
-                // 2) Sin miniatura de Kodi → iTunes (con 3 candidatos y timeout)
                 getMoviePoster(cleanTitle).then(applyPoster);
             }
         }
