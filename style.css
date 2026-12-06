@@ -11,6 +11,8 @@
     margin: 0;
     padding: 0;
     user-select: none;
+    -moz-user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -26,18 +28,18 @@ html, body {
 
 /* --- BARRA SUPERIOR --- */
 .top-bar {
-    position: fixed; 
-    top: 0;        
+    position: fixed;
+    top: 0;
     left: 0;
     width: 100%;
-    height: 22%; 
+    height: 22%;
     background-color: #55c7c2;
     display: flex;
     align-items: flex-end;
     padding-left: 4vw;
-    padding-bottom: 2vh;   
+    padding-bottom: 2vh;
     z-index: 10;
-    box-shadow: inset 0 -1vmin 3vmin rgba(0,0,0,0.4); 
+    box-shadow: inset 0 -1vmin 3vmin rgba(0,0,0,0.4);
 }
 
 .title-wrapper {
@@ -46,19 +48,21 @@ html, body {
     max-width: 75%;
 }
 
-/* Bloque de texto: descripción (arriba) + título en negrita (abajo) */
 .title-text {
     font-family: 'MC360', sans-serif;
     display: flex;
     flex-direction: column;
-    min-width: 0; /* permite que el texto se recorte con "..." */
+    min-width: 0;
 }
 
 #media-desc {
+    /* Fallback para Firefox 52 (sin -webkit-line-clamp) */
+    display: block;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    max-height: 6.5vmin; /* 2 líneas × 1.25 line-height × 2.6vmin */
     color: rgba(255, 255, 255, 0.92);
     font-size: 2.6vmin;
     font-weight: normal;
@@ -73,7 +77,7 @@ html, body {
     stroke: white;
     stroke-width: 6px;
     flex-shrink: 0;
-    margin-right: 4vmin; /* espacio entre el icono y el texto */
+    margin-right: 4vmin;
 }
 
 #media-title {
@@ -94,7 +98,7 @@ html, body {
     padding: 0 10vw 4vh 10vw;
 }
 
-/* --- BOTONES DE SECCIONES (PELÍCULAS, TV, VÍDEOS) --- */
+/* --- BOTONES DE SECCIONES --- */
 .action-buttons {
     display: flex;
     justify-content: space-between;
@@ -130,7 +134,6 @@ html, body {
     flex-shrink: 0;
 }
 
-/* Sección en uso (la que está sonando) y pulsación */
 .btn-action.section-active,
 .btn-action:active {
     color: #0f88b8;
@@ -145,11 +148,12 @@ html, body {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
-    row-gap: 3vmin; 
     place-items: center;
     width: 90%;
     margin-bottom: 3vmin;
     align-self: center;
+    grid-row-gap: 3vmin; /* Firefox 52 */
+    row-gap: 3vmin;      /* modernos */
 }
 
 .audio-grid, .transport-grid {
@@ -162,9 +166,9 @@ html, body {
 
 /* --- BOTONES --- */
 .btn-square {
-    width: 15.3vmin; 
-    height: 15.3vmin; 
-    border-radius: 2.5vmin; 
+    width: 15.3vmin;
+    height: 15.3vmin;
+    border-radius: 2.5vmin;
     border: none;
     display: flex;
     align-items: center;
@@ -173,7 +177,7 @@ html, body {
     transition: transform 0.1s, filter 0.1s;
     cursor: pointer;
     padding: 0;
-    margin-bottom: 3vmin; 
+    margin-bottom: 3vmin;
 }
 
 .btn-square svg {
@@ -183,37 +187,34 @@ html, body {
 }
 
 .btn-square span {
-    font-size: 6vmin; 
+    font-size: 6vmin;
     font-weight: bold;
     line-height: 1;
     display: block;
 }
 
-/* OK: muestra Play/Pause cuando hay vídeo a pantalla completa */
 .btn-ok svg { display: none; width: 60%; height: 60%; }
 .btn-ok.playmode svg { display: block; }
 .btn-ok.playmode span { display: none; }
 
-/* Pantalla completa: el icono cambia según el estado */
 .btn-fs .icon-exit { display: none; }
 .btn-fs.is-fullscreen .icon-enter { display: none; }
 .btn-fs.is-fullscreen .icon-exit { display: block; }
 
-/* Botón de apagar */
 .power {
-    position: absolute; 
+    position: absolute;
     right: 4vw;
-    bottom: 0;       
-    transform: translateY(50%); 
-    width: 15.3vmin; 
-    height: 15.3vmin; 
+    bottom: 0;
+    transform: translateY(50%);
+    width: 15.3vmin;
+    height: 15.3vmin;
     background-color: #f3694c;
     color: white;
     border-radius: 2.5vmin;
 }
 
 .power svg {
-    width: 55%; 
+    width: 55%;
     height: 55%;
 }
 
@@ -231,7 +232,7 @@ html, body {
 .gray { background-color: #e0e0e0; color: #333; }
 .blue { background-color: #33B5E5; color: white; }
 .orange { background-color: #7a5adc; color: white; }
-.orange span { font-size: 4.25vmin; } 
+.orange span { font-size: 4.25vmin; }
 .dark { background-color: #333; color: #e0e0e0; margin-bottom: 6vmin; }
 
 /* =========================================
@@ -282,10 +283,10 @@ html, body {
     cursor: pointer;
 }
 
+/* Flex sin gap (FF52): separación por márgenes en los hijos */
 #tv-groups {
     display: flex;
     flex-wrap: wrap;
-    gap: 2vmin;
     margin-bottom: 3vh;
 }
 
@@ -298,28 +299,30 @@ html, body {
     font-size: 3vmin;
     cursor: pointer;
     transition: background 0.2s;
+    margin: 0 2vmin 2vmin 0; /* en lugar de gap: 2vmin */
 }
 
 .group-btn.active {
-    background-color: #00aecf; 
+    background-color: #00aecf;
     color: white;
     font-weight: bold;
 }
 
-/* --- LISTA DE CANALES TV --- */
+/* --- LISTA DE CANALES TV (grid) --- */
 #tv-channels {
     flex-grow: 1;
     overflow-y: auto;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(25vw, 1fr));
-    gap: 2vmin;
     align-content: start;
+    grid-gap: 2vmin; /* Firefox 52 */
+    gap: 2vmin;      /* modernos */
 }
 
 #tv-channels .channel-btn {
-    background-color: #2b2b36; 
+    background-color: #2b2b36;
     color: white;
-    border: 1px solid #444; 
+    border: 1px solid #444;
     border-radius: 2vmin;
     padding: 2vmin;
     font-size: 3vmin;
@@ -327,7 +330,7 @@ html, body {
     cursor: pointer;
     display: flex;
     align-items: center;
-    gap: 2vmin;
+    /* gap eliminado: FF52 no lo soporta en flex */
 }
 
 #tv-channels .channel-btn img {
@@ -336,15 +339,16 @@ html, body {
     object-fit: contain;
     background-color: #111;
     border-radius: 1vmin;
+    margin-right: 2vmin; /* en lugar de gap: 2vmin */
 }
 
-/* --- LISTA YOUTUBE y PELÍCULAS --- */
+/* --- LISTA YOUTUBE y PELÍCULAS (flex column) --- */
 #yt-items, #local-items {
     flex-grow: 1;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 2vmin;
+    /* gap eliminado: FF52 no lo soporta en flex */
 }
 
 #yt-items .channel-btn, #local-items .channel-btn {
@@ -359,7 +363,7 @@ html, body {
     cursor: pointer;
     display: flex;
     align-items: center;
-    gap: 3vmin;
+    margin-bottom: 2vmin; /* en lugar de gap: 2vmin */
 }
 
 #yt-items .channel-btn img, #local-items .channel-btn img {
@@ -368,13 +372,13 @@ html, body {
     object-fit: cover;
     background-color: #111;
     border-radius: 1vmin;
+    margin-right: 3vmin; /* en lugar de gap: 3vmin */
 }
 
 .channel-btn:active {
     background-color: #444;
 }
 
-/* Campo de texto invisible para abrir el teclado de la tablet */
 #hidden-search {
     position: fixed;
     bottom: 0;
@@ -390,31 +394,34 @@ html, body {
 
 /* =========================================
    TABLETA EN HORIZONTAL
-   Izquierda: cruceta 3x3 | Derecha: secciones + reproducción + volumen
-   (todos los bloques con botones de 18vmin y 1.5vmin de separación)
    ========================================= */
 @media (orientation: landscape) {
     .remote-container {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        grid-template-rows: 1fr auto auto auto 1fr; /* filas 1 y 5: espacio para centrar */
+        grid-template-rows: 1fr 18vmin 18vmin 18vmin 1fr;
+        grid-row-gap: 1.5vmin;   /* Firefox 52 */
+        grid-column-gap: 4vw;
+        row-gap: 1.5vmin;        /* modernos */
         column-gap: 4vw;
         flex-grow: 0;
         height: 100vh;
-        padding: 26vh 5vw 3vh 5vw; /* deja libre la barra cian */
+        padding: 26vh 5vw 3vh 5vw;
     }
 
     /* Mitad izquierda: bloque 3x3 compacto */
     .nav-grid {
         grid-column: 1;
-        grid-row: 1 / 6;
-        align-self: center;
+        grid-row: 2 / 5;
+        align-self: start;
         justify-self: center;
         width: auto;
         margin-bottom: 0;
         grid-template-columns: repeat(3, 18vmin);
         grid-template-rows: repeat(3, 18vmin);
-        row-gap: 1.5vmin;
+        grid-row-gap: 1.5vmin;   /* Firefox 52 */
+        grid-column-gap: 1.5vmin;
+        row-gap: 1.5vmin;        /* modernos */
         column-gap: 1.5vmin;
     }
 
@@ -426,17 +433,20 @@ html, body {
         margin-bottom: 0;
     }
 
-    /* Mitad derecha, fila 1: Películas / TV / Vídeos */
+    /* Mitad derecha, fila 1: TV / YouTube / Películas */
     .action-buttons {
         grid-column: 2;
         grid-row: 2;
+        align-self: start;
+        margin-top: 1.45vmin;
         display: grid;
         grid-template-columns: repeat(3, 18vmin);
-        column-gap: 1.5vmin;
+        grid-column-gap: 1.5vmin; /* Firefox 52 */
+        column-gap: 1.5vmin;      /* modernos */
         justify-content: center;
         justify-self: center;
         width: auto;
-        margin-bottom: 3vmin;
+        margin-bottom: 0;
         padding: 1.5vmin 0;
     }
 
@@ -451,25 +461,28 @@ html, body {
         margin-bottom: 0.8vmin;
     }
 
-    /* Mitad derecha, fila 2: Pantalla completa / Stop / Siguiente */
+    /* Mitad derecha, fila 2: pantalla completa / stop / siguiente */
     .transport-grid {
         grid-column: 2;
         grid-row: 3;
+        align-self: start;
         justify-self: center;
         width: auto;
         grid-template-columns: repeat(3, 18vmin);
-        column-gap: 1.5vmin;
-        margin-bottom: 1.5vmin;
+        grid-column-gap: 1.5vmin; /* Firefox 52 */
+        column-gap: 1.5vmin;      /* modernos */
     }
 
     /* Mitad derecha, fila 3: volumen */
     .audio-grid {
         grid-column: 2;
         grid-row: 4;
+        align-self: start;
         justify-self: center;
         width: auto;
         grid-template-columns: repeat(3, 18vmin);
-        column-gap: 1.5vmin;
+        grid-column-gap: 1.5vmin; /* Firefox 52 */
+        column-gap: 1.5vmin;      /* modernos */
     }
 
     .title-wrapper {

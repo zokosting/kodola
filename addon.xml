@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="webinterface.kodola"
        name="kodola"
-       version="1.5.0"
+       version="2.5.0"
        provider-name="EREBOR">
     <requires>
         <import addon="xbmc.webinterface" version="1.0.0"/>
@@ -13,7 +13,6 @@
         <platform>all</platform>
         <assets>
             <icon>icon.png</icon>
-            <fanart>fanart.jpg</fanart>
         </assets>
     </extension>
 </addon>
