@@ -138,13 +138,13 @@ body {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 40px;
 }
 
 .kodi-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    margin-top: 20px;
 }
 
 /* Los 4 botones miden lo mismo: un tercio del ancho de la fila (descontando 2 huecos de 12px) */
