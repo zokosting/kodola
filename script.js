@@ -237,8 +237,8 @@ function launchKodiOnPC(ip) {
     // Feedback visual
     var btnApp = document.getElementById('btn-yatse-open-app');
     if (btnApp) {
-        btnApp.style.borderColor = '#33B5E5';
-        setTimeout(function(){ btnApp.style.borderColor = '#242426'; }, 3000);
+        btnApp.classList.add('kodi-btn-flash');
+        setTimeout(function(){ btnApp.classList.remove('kodi-btn-flash'); }, 3000);
     }
 
     var launchUrl = 'http://' + ip + ':5000/';
