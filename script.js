@@ -234,16 +234,32 @@ function checkKodiStatusAndOpen() {
 function launchKodiOnPC(ip) {
     console.log("Kodi está apagado. Activando en el PC...");
     
-    // Feedback visual: hacemos que el botón brille en cian
+    // Feedback visual
     var btnApp = document.getElementById('btn-yatse-open-app');
     if (btnApp) {
         btnApp.style.borderColor = '#33B5E5';
-        setTimeout(function(){ btnApp.style.borderColor = '#242426'; }, 500);
+        setTimeout(function(){ btnApp.style.borderColor = '#242426'; }, 3000);
     }
 
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', 'http://' + ip + ':5000/', true);
-    xhr.send();
+    var launchUrl = 'http://' + ip + ':5000/';
+
+    var now = Date.now();
+    if (launchKodiOnPC.last && now - launchKodiOnPC.last < 5000) return;
+    launchKodiOnPC.last = now;
+
+    if (location.protocol === 'https:') {
+        try {
+            var wsLaunch = new WebSocket('ws://' + ip + ':5000/');
+            setTimeout(function() { try { wsLaunch.close(); } catch (e) {} }, 3000);
+        } catch (e) {
+            console.error('No se pudo lanzar Kodi en el PC:', e);
+        }
+    } else {
+        // En local (file:// o http://) el XHR funciona sin problemas
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', launchUrl, true);
+        xhr.send();
+    }
 }
 
 function closeKodiSetup() {
