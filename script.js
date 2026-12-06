@@ -52,6 +52,7 @@ function syncKodiPanelWidth() {
 }
 
 function updateUI(data) {
+ // console.log("Última actualización: " + new Date().toLocaleTimeString());
     var current = data.current_weather;
     var daily = data.daily;
     var hourly = data.hourly;

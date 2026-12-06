@@ -12,7 +12,8 @@
 }
 
 body {
-    background-color: #151617;
+    background-color: #000000;
+    /* opción kodi: background-color: #151617; */
     color: #FFFFFF;
     font-family: 'MC360', Arial, Helvetica, sans-serif;
     height: 100vh;
@@ -124,11 +125,10 @@ body {
 
 #zoko-panel strong {
     display: block;
-    margin-bottom: 30px;
+    margin-bottom: 22px;
     color: #b8b8ba;
     font-weight: 700;
     font-size: 28px;
-    text-align: center;
 }
 
 #kodi-panel {
@@ -166,18 +166,17 @@ body {
     transition: transform 0.1s, filter 0.1s;
 }
 
-/* Efecto al pulsar (el mismo que el de los botones del proyecto Kodi) */
+/* Efecto al pulsar */
 .kodi-btn:active {
     transform: scale(0.92);
     -webkit-filter: brightness(0.8);
     filter: brightness(0.8);
 }
 
-/* Iconos: azul de resalte de Android 4.0 (Holo) */
 .kodi-btn svg {
     width: 28px;
     height: 28px;
-    fill: #33B5E5;
+    fill: #7d7d7e;
     stroke: none;
 }
 

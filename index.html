@@ -59,6 +59,19 @@
         }
     }
 
+    function onFullscreenChange() {
+        if (isFullScreen()) {
+            if (typeof fetchWeather === 'function') {
+                fetchWeather();
+            }
+        }
+    }
+
+    // Escuchamos los eventos de pantalla completa para todos los navegadores antiguos y modernos
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+    document.addEventListener('mozfullscreenchange', onFullscreenChange);
+
     window.addEventListener('load', goFullScreen);
 
     function isInteractiveTarget(node) {
