@@ -21,6 +21,7 @@ html, body {
     height: 100vh;
     overflow: hidden;
     background-color: #2b2b36;
+    background: linear-gradient(to bottom, #2b2b36 65%, #000000 100%);
     font-family: sans-serif;
     display: flex;
     flex-direction: column;
@@ -67,6 +68,7 @@ html, body {
     font-weight: normal;
     line-height: 1.25;
     margin-bottom: 0.8vmin;
+    margin-top: 1vmin;
 }
 
 .kodi-icon {
@@ -77,6 +79,7 @@ html, body {
     stroke-width: 6px;
     flex-shrink: 0;
     margin-right: 2vmin;
+    margin-bottom: 1vmin;
 }
 
 #media-title {
@@ -104,7 +107,7 @@ html, body {
     width: 100%;
     margin-bottom: 7vmin;
     padding: 2vmin 0;
-    background-color: #2b2b36;
+    background-color: transparent;
 }
 
 .btn-action {
@@ -192,21 +195,16 @@ html, body {
     display: block;
 }
 
-/* Botón OK/Play-Pause: fondo oscuro (#333) como los de volumen.
-   Opción original (naranja) — descomenta estas dos líneas y comenta las de arriba:
-   background-color: #7a5adc; color: white; */
 .btn-ok {
     background-color: #333;
     color: #e0e0e0;
 }
 .btn-ok span { font-size: 5vmin; }
 
-/* OK: cuadrado hueco cuando hay reproducción activa (vídeo FS o música) */
 .btn-ok svg { display: none; width: 60%; height: 60%; }
 .btn-ok.playmode svg { display: block; }
 .btn-ok.playmode span { display: none; }
 
-/* Pantalla completa: el icono cambia según el estado */
 .btn-fs .icon-exit { display: none; }
 .btn-fs.is-fullscreen .icon-enter { display: none; }
 .btn-fs.is-fullscreen .icon-exit { display: block; }
@@ -397,7 +395,6 @@ html, body {
    VENTANA DE CONFIGURACIÓN
    ========================================= */
 #setup-overlay {
-    /* Aseguramos el posicionamiento fijo con !important para evitar que el navegador lo ignore */
     position: fixed !important;
     top: 0 !important;
     right: 0 !important;
@@ -561,7 +558,7 @@ html, body {
         margin-bottom: 0;
     }
 
-    /* Mitad derecha, fila 1: TV / YouTube / Películas */
+    /* Mitad derecha, fila Secciones */
     .action-buttons {
         grid-column: 2;
         grid-row: 2;
@@ -572,8 +569,9 @@ html, body {
         grid-template-rows: 18vmin;
         grid-column-gap: 2.5vmin;
         column-gap: 2.5vmin;
-        justify-content: center;
-        justify-self: center;
+        justify-content: end;
+        justify-self: end;
+        margin-right: 13vmin;
         width: auto;
         margin-bottom: 0;
         padding: 0;
@@ -590,24 +588,26 @@ html, body {
         margin-bottom: 1vmin;
     }
 
-    /* Mitad derecha, fila 2: pantalla completa / stop / siguiente */
+    /* Mitad derecha, fila 2 */
     .transport-grid {
         grid-column: 2;
         grid-row: 3;
         align-self: start;
-        justify-self: center;
+        justify-self: end;
+        margin-right: 13vmin;
         width: auto;
         grid-template-columns: repeat(3, 18vmin);
         grid-column-gap: 2.5vmin;
         column-gap: 2.5vmin;
     }
 
-    /* Mitad derecha, fila 3: volumen */
+    /* Mitad derecha, fila Volumen */
     .audio-grid {
         grid-column: 2;
         grid-row: 4;
         align-self: start;
-        justify-self: center;
+        justify-self: end;
+        margin-right: 13vmin;
         width: auto;
         grid-template-columns: repeat(3, 18vmin);
         grid-column-gap: 2.5vmin;

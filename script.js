@@ -1,6 +1,6 @@
-// =========================================
-// CONFIGURACIÓN (localStorage, por dispositivo)
-// =========================================
+// ================================
+// CONFIGURACIÓN
+// ================================
 const CONFIG_KEY = 'kodola_config';
 let KODI_CONFIG = null;
 let KODI_URL = '';
@@ -107,8 +107,6 @@ async function getMoviePoster(title) {
         `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(itunesUrl)}`
     ];
 
-    console.log("Buscando póster para:", cleanTitle);
-
     for (let i = 0; i < candidates.length; i++) {
         try {
             const res = await fetchWithTimeout(candidates[i], 4000);
@@ -118,14 +116,12 @@ async function getMoviePoster(title) {
                 const imgUrl = data.results[0].artworkUrl100.replace('100x100bb', '600x600bb');
                 cache[cleanTitle] = imgUrl;
                 try { localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); } catch (e) {}
-                console.log("Póster encontrado en iTunes:", imgUrl);
                 return imgUrl;
             }
         } catch (e) { 
             /* siguiente candidato */ 
         }
     }
-    console.warn("No se pudo encontrar póster para:", cleanTitle);
     return null;
 }
 
@@ -276,7 +272,12 @@ async function getEpgNow(channelId) {
         }, 4);
         const list = (data.result && data.result.broadcasts) ? data.result.broadcasts : [];
         const current = list.find(b => b.isactive);
-        if (current) return current.plot || current.plotoutline || '';
+        if (current) {
+            let epgTitle = current.title || '';
+            let epgPlot = current.plot || current.plotoutline || '';
+            if (epgTitle && epgPlot) return `${epgTitle} - ${epgPlot}`;
+            return epgTitle || epgPlot;
+        }
     } catch (e) {}
     return '';
 }
@@ -304,17 +305,32 @@ async function updateMediaTitle() {
 
             if (dataItem.result && dataItem.result.item) {
                 const item = dataItem.result.item;
-                let title = item.title || item.label || "Reproduciendo";
-                if (item.showtitle) title = item.showtitle + " - " + title;
+                let title = '';
+                let desc = '';
+
+                if (item.type === 'channel') {
+                    title = item.label || item.channelname || "Canal";
+                    const epgTitle = item.title || '';
+                    const epgPlot = item.plot || item.plotoutline || item.tagline || '';
+                    if (epgTitle && epgPlot) {
+                        desc = epgTitle + ' - ' + epgPlot;
+                    } else if (epgTitle) {
+                        desc = epgTitle;
+                    } else {
+                        desc = epgPlot;
+                    }
+                } else {
+                    title = item.title || item.label || "Reproduciendo";
+                    if (item.showtitle) title = item.showtitle + " - " + title;
+                    desc = item.plot || item.plotoutline || item.tagline || '';
+                }
+
                 title = cleanLabel(title);
+                desc = cleanLabel(desc);
 
-                let desc = item.plot || item.plotoutline || item.tagline || '';
-
-                // 1. Mostrar título e info base INMEDIATAMENTE
-                setMediaText(title, cleanLabel(desc));
+                setMediaText(title, desc);
                 setActiveSection(item);
 
-                // 2. Buscar EPG o Info de Radio en SEGUNDO PLANO (asíncrono)
                 if (!desc && item.type === 'channel' && item.id > 0) {
                     const key = item.id + '|' + title;
                     if (epgCache.key !== key || Date.now() - epgCache.ts > 60000) {
@@ -328,7 +344,8 @@ async function updateMediaTitle() {
                 }
 
                 if (!desc && item.type === 'channel') {
-                    const stationLabel = item.title || item.label || '';
+                    // Para radio, usamos el label (nombre de la emisora)
+                    const stationLabel = item.label || item.channelname || item.title || '';
                     if (stationLabel) {
                         getRadioMetadata(stationLabel).then(radio => {
                             if (radio) setMediaText(title, cleanLabel(radio));
@@ -455,7 +472,7 @@ document.querySelectorAll('button[data-action]').forEach(button => {
 });
 
 // =========================================
-// BOTÓN POWER (Configuración 0.8s, Click normal apaga)
+// BOTÓN POWER (Configuración y Apagado)
 // =========================================
 const powerBtn = document.querySelector('button[data-action="Power"]');
 const POWER_HOLD_MS = 800;
@@ -468,7 +485,7 @@ function powerPressStart() {
     powerTimer = setTimeout(() => {
         powerHeld = true;
         if (navigator.vibrate) navigator.vibrate(50);
-        openSetup(); // Abre la configuración
+        openSetup(); 
     }, POWER_HOLD_MS);
 }
 
@@ -640,9 +657,7 @@ async function loadYoutube(path, title) {
             
             btn.onclick = () => {
                 if (cleanTitle.toLowerCase().includes('nueva búsqueda') || cleanTitle.toLowerCase().includes('new search')) {
-                    // 1. Navegamos en Kodi para abrir SU teclado
                     loadYoutube(item.file, item.label);
-                    // 2. Abrimos el teclado de la tablet
                     setTimeout(() => {
                         const hiddenInput = document.getElementById('hidden-search');
                         hiddenInput.value = '';
@@ -670,12 +685,10 @@ async function loadYoutube(path, title) {
 // =========================================
 const hiddenSearch = document.getElementById('hidden-search');
 
-// Al escribir, actualizamos el teclado de Kodi en tiempo real
 hiddenSearch.addEventListener('input', (e) => {
     sendKodiCommand('Input.SendText', { text: e.target.value, done: false });
 });
 
-// Cuando el teclado de la tablet se cierra (Enter o blur), recuperamos el fullscreen
 hiddenSearch.addEventListener('blur', () => {
     setTimeout(() => {
         const doc = document;
@@ -686,17 +699,14 @@ hiddenSearch.addEventListener('blur', () => {
     }, 250);
 });
 
-// Al pulsar ENTER en la tablet
 hiddenSearch.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
         const query = e.target.value;
         if (!query) return;
 
-        // 1. Enviamos el texto final y damos a Enter en Kodi (cierra su teclado)
         sendKodiCommand('Input.SendText', { text: query, done: true });
-        hiddenSearch.blur(); // Cierra teclado tablet
+        hiddenSearch.blur();
 
-        // 2. Esperamos un momento a que Kodi procese y mostramos resultados en tablet
         setTimeout(() => {
             const searchPath = `plugin://plugin.video.youtube/search/?q=${encodeURIComponent(query)}`;
             loadYoutube(searchPath, `Resultados: ${query}`);
@@ -748,7 +758,7 @@ async function loadLocalFiles(path, title) {
     const result = await sendKodiCommand('Files.GetDirectory', {
         directory: path,
         media: 'video',
-        properties: ['title', 'thumbnail', 'art', 'poster', 'fanart']
+        properties: ['title', 'thumbnail', 'art']
     }, true);
 
     if (!result || !result.files) {
@@ -773,29 +783,18 @@ async function loadLocalFiles(path, title) {
             const applyPoster = (url) => {
                 if (!url) return;
                 const probe = new Image();
-                probe.onload = () => { 
-                    imgEl.src = url; 
-                    console.log("Imagen aplicada con éxito:", url);
-                };
-                probe.onerror = () => { 
-                    console.warn("Fallo al cargar la imagen:", url);
-                };
+                probe.onload = () => { imgEl.src = url; };
+                probe.onerror = () => {};
                 probe.src = url;
             };
 
             const kodiThumb = getKodiImageUrl(item.thumbnail)
-                           || getKodiImageUrl(item.art && item.art.poster)
-                           || getKodiImageUrl(item.poster)
-                           || getKodiImageUrl(item.art && item.art.fanart);
+                           || getKodiImageUrl(item.art && item.art.poster);
 
             if (kodiThumb) {
-                console.log("Intentando cargar miniatura de Kodi:", kodiThumb);
                 const probe = new Image();
                 probe.onload = () => { imgEl.src = kodiThumb; };
-                probe.onerror = () => { 
-                    console.warn("Fallo miniatura Kodi, buscando en iTunes...");
-                    getMoviePoster(cleanTitle).then(applyPoster); 
-                };
+                probe.onerror = () => { getMoviePoster(cleanTitle).then(applyPoster); };
                 probe.src = kodiThumb;
             } else {
                 getMoviePoster(cleanTitle).then(applyPoster);
@@ -836,7 +835,8 @@ function toggleBrowserFullscreen() {
 
 document.addEventListener('click', (e) => {
     if (suppressNextClick) return;
-    if (e.target.closest('button') ||
+    if (e.target.closest('.top-bar') || 
+        e.target.closest('button') ||
         e.target.closest('input') ||
         e.target.closest('label') ||
         e.target.closest('#setup-overlay') ||
