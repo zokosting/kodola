@@ -270,19 +270,18 @@ html, body {
     font-weight: bold;
     margin-bottom: 5vh;
     padding-bottom: 2vh;
-    /* Se elimina el border-bottom original para usar un pseudo-elemento */
 }
 
-/* Nuevo pseudo-elemento para la línea que se extiende hasta el borde */
+/* Línea extendida hasta el borde derecho */
 .overlay-header::after {
     content: '';
     position: absolute;
     left: 0;
-    right: -4vw; /* Compensa el padding del contenedor para llegar al borde de la pantalla */
+    right: -4vw; /* Compensa el padding del contenedor */
     bottom: 0;
     height: 2px;
     background-color: #333;
-    z-index: 1; /* Se queda por debajo del botón */
+    z-index: 1;
 }
 
 #yt-back, #local-back {
@@ -296,26 +295,26 @@ html, body {
     margin-bottom: 2vmin;
 }
 
-/* Nuevos botones de cierre replicando el efecto del botón de apagado */
+/* Botones de cierre más pequeños */
 #close-tv, #close-yt, #close-local {
     position: absolute;
     right: 0;
     bottom: 0;
     transform: translateY(50%);
-    width: 15.3vmin;
-    height: 15.3vmin;
+    width: 12vmin;   /* Reducido de 15.3vmin a 12vmin */
+    height: 12vmin;
     background-color: #f3694c;
     color: white;
     border: none;
-    border-radius: 2.5vmin;
+    border-radius: 2vmin;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 5.5vmin;
+    font-size: 4.5vmin;
     cursor: pointer;
     box-shadow: 0 1vmin 2vmin rgba(0,0,0,0.2);
     padding: 0;
-    z-index: 10; /* El botón va por encima de la línea */
+    z-index: 10;
 }
 
 #close-tv:active, #close-yt:active, #close-local:active {

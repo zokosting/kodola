@@ -73,7 +73,6 @@ function getKodiImageUrl(thumb) {
     return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
 }
 
-// SVG Mejorado: Incluye un icono de película para que sea útil visualmente si falla la carga
 function generateFallbackImage(text) {
     let shortText = text.length > 18 ? text.substring(0, 18) + '...' : text;
     let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
@@ -109,9 +108,8 @@ async function getMoviePoster(title) {
     if (cache[cleanTitle]) return cache[cleanTitle];
 
     const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`;
-    
-    // Usamos varios proxies para intentar sortear bloqueos de red antiguos
     const candidates = [
+        itunesUrl, // A veces funciona directo
         `https://api.allorigins.win/raw?url=${encodeURIComponent(itunesUrl)}`,
         `https://corsproxy.io/?${encodeURIComponent(itunesUrl)}`,
         `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(itunesUrl)}`
@@ -134,7 +132,7 @@ async function getMoviePoster(title) {
 }
 
 // =========================================
-// METADATOS EN VIVO DE RADIOS (Scraping agresivo)
+// METADATOS EN VIVO DE RADIOS (Scraping + API con Codetabs)
 // =========================================
 const EMISORA_API_IDS = {
     'radio 3': 38, 'radio clasica': 36, 'radio nacional': 35,
@@ -147,7 +145,7 @@ const EMISORA_SLUGS = {
     'onda cero': 'onda-cero', 'los 40': 'los40'
 };
 
-const RADIO_META_TTL = 20000; // Refresco más rápido (20s)
+const RADIO_META_TTL = 20000;
 let radioMetaCache = { key: '', text: '', ts: 0 };
 
 function normalizeStationName(name) {
@@ -159,16 +157,17 @@ async function fetchRadioMetadata(stationName) {
     const slug = EMISORA_SLUGS[normName];
     const apiId = EMISORA_API_IDS[normName];
 
-    // 1. API instant.audio a través de varios proxies
+    // 1. Intentar con la API de instant.audio usando 3 proxies diferentes
     if (apiId) {
         const apiUrl = `https://api.instant.audio/data/streams/${apiId}/radio-3`;
         const proxies = [
             `https://api.allorigins.win/raw?url=${encodeURIComponent(apiUrl)}`,
-            `https://corsproxy.io/?${encodeURIComponent(apiUrl)}`
+            `https://corsproxy.io/?${encodeURIComponent(apiUrl)}`,
+            `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(apiUrl)}`
         ];
         for (let p of proxies) {
             try {
-                const res = await fetchWithTimeout(p, 3000);
+                const res = await fetchWithTimeout(p, 3500);
                 if (res.ok) {
                     const data = await res.json();
                     if (data && data.current_track && data.current_track.title) {
@@ -181,12 +180,12 @@ async function fetchRadioMetadata(stationName) {
         }
     }
 
-    // 2. Scraping HTML de emisora.org.es
+    // 2. Si falla la API, parseamos la web
     if (slug) {
         const pageUrl = `https://emisora.org.es/${slug}/`;
         const proxies = [
             `https://api.allorigins.win/raw?url=${encodeURIComponent(pageUrl)}`,
-            `https://corsproxy.io/?${encodeURIComponent(pageUrl)}`
+            `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(pageUrl)}`
         ];
         for (let p of proxies) {
             try {
@@ -195,8 +194,6 @@ async function fetchRadioMetadata(stationName) {
                 const html = await res.text();
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(html, 'text/html');
-                
-                // Buscamos el bloque de la primera canción (la que está en vivo)
                 const meta = doc.querySelector('.playlist__metadata');
                 if (meta) {
                     const songEl = meta.querySelector('.playlist__song-name');
@@ -218,9 +215,10 @@ async function getRadioMetadata(stationName) {
     if (radioMetaCache.key === key && (now - radioMetaCache.ts) < RADIO_META_TTL) {
         return radioMetaCache.text;
     }
+    
     const text = await fetchRadioMetadata(stationName);
-    // Si devuelve texto, actualizamos caché. Si devuelve null, guardamos string vacío para no congelar.
-    radioMetaCache = { key, text: text || '', ts: now };
+    // Si falla (text es null), guardamos string vacío para limpiar la caché y no congelar el título.
+    radioMetaCache = { key: key, text: text || '', ts: now };
     return text;
 }
 
@@ -307,14 +305,12 @@ async function updateMediaTitle() {
                 let desc = '';
 
                 if (item.type === 'channel') {
-                    // IPTV/Radio
                     title = item.label || item.channelname || "Canal";
                     const epgTitle = item.title || '';
                     const epgPlot = item.plot || item.plotoutline || item.tagline || '';
                     if (epgTitle && epgPlot) desc = epgTitle + ' - ' + epgPlot;
                     else desc = epgTitle || epgPlot;
                 } else {
-                    // Películas / YouTube
                     title = item.title || item.label || "Reproduciendo";
                     if (item.showtitle) title = item.showtitle + " - " + title;
                     desc = item.plot || item.plotoutline || item.tagline || '';
@@ -326,34 +322,32 @@ async function updateMediaTitle() {
                 setMediaText(title, desc);
                 setActiveSection(item);
 
-                // 1. Si es canal y NO hay EPG (desc === ''), intentamos sacar la info de la radio
+                // Si es canal y no tiene EPG, buscamos metadatos en la radio
                 if (item.type === 'channel' && !desc) {
                     const key = item.id + '|' + title;
-                    // Comprobamos la EPG en Kodi primero por si tarda en cargar
                     if (epgCache.key !== key || Date.now() - epgCache.ts > 60000) {
                         getEpgNow(item.id).then(epgDesc => {
                             epgCache = { key: key, desc: epgDesc, ts: Date.now() };
                             if (epgDesc) {
                                 setMediaText(title, cleanLabel(epgDesc));
                             } else {
-                                // Si Kodi no tiene EPG, forzamos la búsqueda externa de radio
                                 const stationLabel = item.label || item.channelname || item.title || '';
                                 getRadioMetadata(stationLabel).then(radio => {
+                                    // Si falla la radio (devuelve null), se limpia el texto
                                     if (radio) setMediaText(title, cleanLabel(radio));
+                                    else setMediaText(title, ""); 
                                 });
                             }
                         });
                     } else if (epgCache.desc) {
                         setMediaText(title, cleanLabel(epgCache.desc));
                     } else {
-                        // La caché de EPG está vacía (ej. Radio 3), vamos a por la API externa
                         const stationLabel = item.label || item.channelname || item.title || '';
                         getRadioMetadata(stationLabel).then(radio => {
                             if (radio) setMediaText(title, cleanLabel(radio));
+                            else setMediaText(title, "");
                         });
                     }
-                } else if (item.type === 'channel' && desc) {
-                    // Si ya tenemos descripción EPG, no hacemos scraping de radio
                 }
             }
         } else {
@@ -784,9 +778,7 @@ async function loadLocalFiles(path, title) {
                 if (!url) return;
                 const probe = new Image();
                 probe.onload = () => { imgEl.src = url; };
-                probe.onerror = () => { 
-                    console.warn("Fallo al cargar la imagen desde la URL:", url); 
-                };
+                probe.onerror = () => { };
                 probe.src = url;
             };
 
@@ -796,10 +788,7 @@ async function loadLocalFiles(path, title) {
             if (kodiThumb) {
                 const probe = new Image();
                 probe.onload = () => { imgEl.src = kodiThumb; };
-                probe.onerror = () => { 
-                    console.warn("Fallo al cargar miniatura de Kodi. Buscando en iTunes...");
-                    getMoviePoster(cleanTitle).then(applyPoster); 
-                };
+                probe.onerror = () => { getMoviePoster(cleanTitle).then(applyPoster); };
                 probe.src = kodiThumb;
             } else {
                 getMoviePoster(cleanTitle).then(applyPoster);
