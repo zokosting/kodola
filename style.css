@@ -127,8 +127,9 @@ body {
     display: block;
     margin-bottom: 22px;
     color: #b8b8ba;
-    font-weight: 700;
+    font-weight: 500;
     font-size: 28px;
+    text-align: left;
 }
 
 #kodi-panel {
