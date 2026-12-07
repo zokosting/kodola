@@ -37,7 +37,6 @@ function getLocalPath() {
     return (KODI_CONFIG && KODI_CONFIG.LOCAL_PATH) || '';
 }
 
-// Cargar configuración guardada (si existe)
 const storedCfg = loadStoredConfig();
 if (storedCfg) applyConfig(storedCfg);
 
@@ -74,17 +73,27 @@ function getKodiImageUrl(thumb) {
     return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
 }
 
+// SVG Mejorado: Incluye un icono de película para que sea útil visualmente si falla la carga
 function generateFallbackImage(text) {
     let shortText = text.length > 18 ? text.substring(0, 18) + '...' : text;
     let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
         <rect width="400" height="400" fill="#2b2b36"/>
-        <text x="50%" y="50%" fill="#55c7c2" font-size="32" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle" font-weight="bold">${shortText}</text>
+        <path d="M160,130 L240,130 L240,270 L160,270 Z M170,140 L230,140 L230,260 L170,260 Z" fill="#55c7c2" opacity="0.3"/>
+        <rect x="175" y="145" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
+        <rect x="175" y="175" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
+        <rect x="175" y="205" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
+        <rect x="175" y="235" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
+        <rect x="215" y="145" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
+        <rect x="215" y="175" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
+        <rect x="215" y="205" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
+        <rect x="215" y="235" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
+        <text x="50%" y="320" fill="#55c7c2" font-size="24" font-family="sans-serif" text-anchor="middle" font-weight="bold">${shortText}</text>
     </svg>`;
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 // =========================================
-// PÓSTER DE PELÍCULA (iTunes + proxies + timeout)
+// PÓSTER DE PELÍCULA (iTunes + proxies)
 // =========================================
 async function getMoviePoster(title) {
     let cleanTitle = title.replace(/\.[^/.]+$/, "")
@@ -100,8 +109,9 @@ async function getMoviePoster(title) {
     if (cache[cleanTitle]) return cache[cleanTitle];
 
     const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`;
+    
+    // Usamos varios proxies para intentar sortear bloqueos de red antiguos
     const candidates = [
-        itunesUrl,
         `https://api.allorigins.win/raw?url=${encodeURIComponent(itunesUrl)}`,
         `https://corsproxy.io/?${encodeURIComponent(itunesUrl)}`,
         `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(itunesUrl)}`
@@ -118,44 +128,30 @@ async function getMoviePoster(title) {
                 try { localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); } catch (e) {}
                 return imgUrl;
             }
-        } catch (e) { 
-            /* siguiente candidato */ 
-        }
+        } catch (e) { /* siguiente proxy */ }
     }
     return null;
 }
 
 // =========================================
-// METADATOS EN VIVO DE RADIOS (Doble método: API + Scraping)
+// METADATOS EN VIVO DE RADIOS (Scraping agresivo)
 // =========================================
 const EMISORA_API_IDS = {
-    'radio 3': 38,
-    'radio clasica': 36,
-    'radio nacional': 35,
-    'cope': 10,
-    'cadena ser': 4,
-    'onda cero': 17,
-    'los 40': 14
+    'radio 3': 38, 'radio clasica': 36, 'radio nacional': 35,
+    'cope': 10, 'cadena ser': 4, 'onda cero': 17, 'los 40': 14
 };
 
 const EMISORA_SLUGS = {
-    'radio 3': 'radio-3',
-    'radio 3 (rne)': 'radio-3',
-    'radio clasica': 'radio-clasica',
-    'radio nacional': 'radio-nacional',
-    'cope': 'cope',
-    'cadena ser': 'cadena-ser',
-    'onda cero': 'onda-cero',
-    'los 40': 'los40'
+    'radio 3': 'radio-3', 'radio 3 (rne)': 'radio-3', 'radio clasica': 'radio-clasica',
+    'radio nacional': 'radio-nacional', 'cope': 'cope', 'cadena ser': 'cadena-ser',
+    'onda cero': 'onda-cero', 'los 40': 'los40'
 };
 
-const RADIO_META_TTL = 30000;
+const RADIO_META_TTL = 20000; // Refresco más rápido (20s)
 let radioMetaCache = { key: '', text: '', ts: 0 };
 
 function normalizeStationName(name) {
-    return name.toLowerCase()
-        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-        .trim();
+    return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 }
 
 async function fetchRadioMetadata(stationName) {
@@ -163,32 +159,35 @@ async function fetchRadioMetadata(stationName) {
     const slug = EMISORA_SLUGS[normName];
     const apiId = EMISORA_API_IDS[normName];
 
-    // 1. Intentar con la API de instant.audio
+    // 1. API instant.audio a través de varios proxies
     if (apiId) {
         const apiUrl = `https://api.instant.audio/data/streams/${apiId}/radio-3`;
-        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(apiUrl)}`;
-        try {
-            const res = await fetchWithTimeout(proxyUrl, 3000);
-            if (res.ok) {
-                const data = await res.json();
-                if (data && data.current_track) {
-                    const artist = data.current_track.artist || '';
-                    const title = data.current_track.title || '';
-                    if (artist && title) return `${artist} — ${title}`;
-                    if (title) return title;
+        const proxies = [
+            `https://api.allorigins.win/raw?url=${encodeURIComponent(apiUrl)}`,
+            `https://corsproxy.io/?${encodeURIComponent(apiUrl)}`
+        ];
+        for (let p of proxies) {
+            try {
+                const res = await fetchWithTimeout(p, 3000);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.current_track && data.current_track.title) {
+                        const artist = data.current_track.artist || '';
+                        const title = data.current_track.title || '';
+                        return artist ? `${artist} — ${title}` : title;
+                    }
                 }
-            }
-        } catch (e) { /* Pasar a scraping */ }
+            } catch (e) {}
+        }
     }
 
-    // 2. Intentar con scraping de emisora.org.es
+    // 2. Scraping HTML de emisora.org.es
     if (slug) {
         const pageUrl = `https://emisora.org.es/${slug}/`;
         const proxies = [
             `https://api.allorigins.win/raw?url=${encodeURIComponent(pageUrl)}`,
             `https://corsproxy.io/?${encodeURIComponent(pageUrl)}`
         ];
-        
         for (let p of proxies) {
             try {
                 const res = await fetchWithTimeout(p, 3500);
@@ -196,18 +195,18 @@ async function fetchRadioMetadata(stationName) {
                 const html = await res.text();
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(html, 'text/html');
-                const meta = doc.querySelector('.playlist__metadata');
-                if (!meta) continue;
                 
-                const songEl = meta.querySelector('.playlist__song-name');
-                const artistEl = meta.querySelector('.playlist__artist-name');
-                const song = songEl ? songEl.textContent.trim() : '';
-                const artist = artistEl ? artistEl.textContent.trim() : '';
-
-                if (artist && song) return `${artist} — ${song}`;
-                if (song) return song;
-                if (artist) return artist;
-            } catch (e) { /* Siguiente proxy */ }
+                // Buscamos el bloque de la primera canción (la que está en vivo)
+                const meta = doc.querySelector('.playlist__metadata');
+                if (meta) {
+                    const songEl = meta.querySelector('.playlist__song-name');
+                    const artistEl = meta.querySelector('.playlist__artist-name');
+                    const song = songEl ? songEl.textContent.trim() : '';
+                    const artist = artistEl ? artistEl.textContent.trim() : '';
+                    if (artist && song) return `${artist} — ${song}`;
+                    if (song) return song;
+                }
+            } catch (e) {}
         }
     }
     return null;
@@ -220,6 +219,7 @@ async function getRadioMetadata(stationName) {
         return radioMetaCache.text;
     }
     const text = await fetchRadioMetadata(stationName);
+    // Si devuelve texto, actualizamos caché. Si devuelve null, guardamos string vacío para no congelar.
     radioMetaCache = { key, text: text || '', ts: now };
     return text;
 }
@@ -238,9 +238,7 @@ async function sendKodiCommand(method, params = {}, returnData = false) {
         const data = await response.json();
         if (data.error) return null;
         if (returnData) return data.result;
-    } catch (error) {
-        console.error('Error de red:', error);
-    }
+    } catch (error) {}
     return null;
 }
 
@@ -309,17 +307,14 @@ async function updateMediaTitle() {
                 let desc = '';
 
                 if (item.type === 'channel') {
+                    // IPTV/Radio
                     title = item.label || item.channelname || "Canal";
                     const epgTitle = item.title || '';
                     const epgPlot = item.plot || item.plotoutline || item.tagline || '';
-                    if (epgTitle && epgPlot) {
-                        desc = epgTitle + ' - ' + epgPlot;
-                    } else if (epgTitle) {
-                        desc = epgTitle;
-                    } else {
-                        desc = epgPlot;
-                    }
+                    if (epgTitle && epgPlot) desc = epgTitle + ' - ' + epgPlot;
+                    else desc = epgTitle || epgPlot;
                 } else {
+                    // Películas / YouTube
                     title = item.title || item.label || "Reproduciendo";
                     if (item.showtitle) title = item.showtitle + " - " + title;
                     desc = item.plot || item.plotoutline || item.tagline || '';
@@ -331,26 +326,34 @@ async function updateMediaTitle() {
                 setMediaText(title, desc);
                 setActiveSection(item);
 
-                if (!desc && item.type === 'channel' && item.id > 0) {
+                // 1. Si es canal y NO hay EPG (desc === ''), intentamos sacar la info de la radio
+                if (item.type === 'channel' && !desc) {
                     const key = item.id + '|' + title;
+                    // Comprobamos la EPG en Kodi primero por si tarda en cargar
                     if (epgCache.key !== key || Date.now() - epgCache.ts > 60000) {
                         getEpgNow(item.id).then(epgDesc => {
                             epgCache = { key: key, desc: epgDesc, ts: Date.now() };
-                            if (epgDesc) setMediaText(title, cleanLabel(epgDesc));
+                            if (epgDesc) {
+                                setMediaText(title, cleanLabel(epgDesc));
+                            } else {
+                                // Si Kodi no tiene EPG, forzamos la búsqueda externa de radio
+                                const stationLabel = item.label || item.channelname || item.title || '';
+                                getRadioMetadata(stationLabel).then(radio => {
+                                    if (radio) setMediaText(title, cleanLabel(radio));
+                                });
+                            }
                         });
                     } else if (epgCache.desc) {
                         setMediaText(title, cleanLabel(epgCache.desc));
-                    }
-                }
-
-                if (!desc && item.type === 'channel') {
-                    // Para radio, usamos el label (nombre de la emisora)
-                    const stationLabel = item.label || item.channelname || item.title || '';
-                    if (stationLabel) {
+                    } else {
+                        // La caché de EPG está vacía (ej. Radio 3), vamos a por la API externa
+                        const stationLabel = item.label || item.channelname || item.title || '';
                         getRadioMetadata(stationLabel).then(radio => {
                             if (radio) setMediaText(title, cleanLabel(radio));
                         });
                     }
+                } else if (item.type === 'channel' && desc) {
+                    // Si ya tenemos descripción EPG, no hacemos scraping de radio
                 }
             }
         } else {
@@ -472,7 +475,7 @@ document.querySelectorAll('button[data-action]').forEach(button => {
 });
 
 // =========================================
-// BOTÓN POWER (Configuración y Apagado)
+// BOTÓN POWER (Configuración 0.8s, Click normal apaga)
 // =========================================
 const powerBtn = document.querySelector('button[data-action="Power"]');
 const POWER_HOLD_MS = 800;
@@ -485,7 +488,7 @@ function powerPressStart() {
     powerTimer = setTimeout(() => {
         powerHeld = true;
         if (navigator.vibrate) navigator.vibrate(50);
-        openSetup(); 
+        openSetup();
     }, POWER_HOLD_MS);
 }
 
@@ -511,13 +514,10 @@ powerBtn.addEventListener('click', () => {
 // =========================================
 const titleWrapper = document.getElementById('title-wrapper');
 let titlePressTimer = null;
-let titleHeld = false;
 
 function titlePressStart() {
     clearTimeout(titlePressTimer);
-    titleHeld = false;
     titlePressTimer = setTimeout(() => {
-        titleHeld = true;
         if (navigator.vibrate) navigator.vibrate(50);
         sendKodiCommand('Input.ExecuteAction', { action: 'playerprocessinfo' });
     }, 500);
@@ -784,7 +784,9 @@ async function loadLocalFiles(path, title) {
                 if (!url) return;
                 const probe = new Image();
                 probe.onload = () => { imgEl.src = url; };
-                probe.onerror = () => {};
+                probe.onerror = () => { 
+                    console.warn("Fallo al cargar la imagen desde la URL:", url); 
+                };
                 probe.src = url;
             };
 
@@ -794,7 +796,10 @@ async function loadLocalFiles(path, title) {
             if (kodiThumb) {
                 const probe = new Image();
                 probe.onload = () => { imgEl.src = kodiThumb; };
-                probe.onerror = () => { getMoviePoster(cleanTitle).then(applyPoster); };
+                probe.onerror = () => { 
+                    console.warn("Fallo al cargar miniatura de Kodi. Buscando en iTunes...");
+                    getMoviePoster(cleanTitle).then(applyPoster); 
+                };
                 probe.src = kodiThumb;
             } else {
                 getMoviePoster(cleanTitle).then(applyPoster);
@@ -887,7 +892,6 @@ setupSave.addEventListener('click', () => {
 
 setupCancel.addEventListener('click', closeSetup);
 
-// Mostrar setup si no hay config guardada
 if (!KODI_CONFIG) {
     openSetup();
 }

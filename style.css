@@ -261,15 +261,28 @@ html, body {
 }
 
 .overlay-header {
+    position: relative;
     display: flex;
     justify-content: space-between;
     align-items: center;
     color: white;
     font-size: 5.5vmin;
     font-weight: bold;
-    margin-bottom: 3vh;
-    border-bottom: 2px solid #333;
+    margin-bottom: 5vh;
     padding-bottom: 2vh;
+    /* Se elimina el border-bottom original para usar un pseudo-elemento */
+}
+
+/* Nuevo pseudo-elemento para la línea que se extiende hasta el borde */
+.overlay-header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: -4vw; /* Compensa el padding del contenedor para llegar al borde de la pantalla */
+    bottom: 0;
+    height: 2px;
+    background-color: #333;
+    z-index: 1; /* Se queda por debajo del botón */
 }
 
 #yt-back, #local-back {
@@ -280,16 +293,34 @@ html, body {
     padding: 1vmin 3vmin;
     font-size: 3.8vmin;
     cursor: pointer;
+    margin-bottom: 2vmin;
 }
 
+/* Nuevos botones de cierre replicando el efecto del botón de apagado */
 #close-tv, #close-yt, #close-local {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    transform: translateY(50%);
+    width: 15.3vmin;
+    height: 15.3vmin;
     background-color: #f3694c;
     color: white;
     border: none;
-    border-radius: 2vmin;
-    padding: 1vmin 3vmin;
-    font-size: 4.3vmin;
+    border-radius: 2.5vmin;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 5.5vmin;
     cursor: pointer;
+    box-shadow: 0 1vmin 2vmin rgba(0,0,0,0.2);
+    padding: 0;
+    z-index: 10; /* El botón va por encima de la línea */
+}
+
+#close-tv:active, #close-yt:active, #close-local:active {
+    transform: translateY(50%) scale(0.92);
+    filter: brightness(0.8);
 }
 
 #tv-groups {
@@ -402,7 +433,6 @@ html, body {
     left: 0 !important;
     background-color: rgba(0, 0, 0, 0.85) !important;
     z-index: 99999 !important;
-    
     display: flex !important;
     align-items: center;
     justify-content: center;
@@ -534,7 +564,6 @@ html, body {
         padding: 20vh 5vw 3vh 5vw;
     }
 
-    /* Mitad izquierda: bloque 3x3 */
     .nav-grid {
         grid-column: 1;
         grid-row: 2 / 5;
@@ -558,7 +587,6 @@ html, body {
         margin-bottom: 0;
     }
 
-    /* Mitad derecha, fila Secciones */
     .action-buttons {
         grid-column: 2;
         grid-row: 2;
@@ -588,7 +616,6 @@ html, body {
         margin-bottom: 1vmin;
     }
 
-    /* Mitad derecha, fila 2 */
     .transport-grid {
         grid-column: 2;
         grid-row: 3;
@@ -601,7 +628,6 @@ html, body {
         column-gap: 2.5vmin;
     }
 
-    /* Mitad derecha, fila Volumen */
     .audio-grid {
         grid-column: 2;
         grid-row: 4;
