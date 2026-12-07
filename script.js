@@ -107,6 +107,8 @@ async function getMoviePoster(title) {
         `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(itunesUrl)}`
     ];
 
+    console.log("Buscando póster para:", cleanTitle);
+
     for (let i = 0; i < candidates.length; i++) {
         try {
             const res = await fetchWithTimeout(candidates[i], 4000);
@@ -116,15 +118,19 @@ async function getMoviePoster(title) {
                 const imgUrl = data.results[0].artworkUrl100.replace('100x100bb', '600x600bb');
                 cache[cleanTitle] = imgUrl;
                 try { localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); } catch (e) {}
+                console.log("Póster encontrado en iTunes:", imgUrl);
                 return imgUrl;
             }
-        } catch (e) { /* siguiente candidato */ }
+        } catch (e) { 
+            /* siguiente candidato */ 
+        }
     }
+    console.warn("No se pudo encontrar póster para:", cleanTitle);
     return null;
 }
 
 // =========================================
-// METADATOS EN VIVO DE RADIOS (API instant.audio)
+// METADATOS EN VIVO DE RADIOS (Doble método: API + Scraping)
 // =========================================
 const EMISORA_API_IDS = {
     'radio 3': 38,
@@ -134,6 +140,17 @@ const EMISORA_API_IDS = {
     'cadena ser': 4,
     'onda cero': 17,
     'los 40': 14
+};
+
+const EMISORA_SLUGS = {
+    'radio 3': 'radio-3',
+    'radio 3 (rne)': 'radio-3',
+    'radio clasica': 'radio-clasica',
+    'radio nacional': 'radio-nacional',
+    'cope': 'cope',
+    'cadena ser': 'cadena-ser',
+    'onda cero': 'onda-cero',
+    'los 40': 'los40'
 };
 
 const RADIO_META_TTL = 30000;
@@ -146,26 +163,56 @@ function normalizeStationName(name) {
 }
 
 async function fetchRadioMetadata(stationName) {
-    const stationId = EMISORA_API_IDS[normalizeStationName(stationName)];
-    if (!stationId) return null; 
+    const normName = normalizeStationName(stationName);
+    const slug = EMISORA_SLUGS[normName];
+    const apiId = EMISORA_API_IDS[normName];
 
-    const apiUrl = `https://api.instant.audio/data/streams/${stationId}/radio-3`;
-    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(apiUrl)}`;
-
-    try {
-        const res = await fetchWithTimeout(proxyUrl, 3500);
-        if (!res.ok) return null;
-        const data = await res.json();
-
-        if (data) {
-            if (data.current_track && data.current_track.artist && data.current_track.title) {
-                return `${data.current_track.artist} — ${data.current_track.title}`;
+    // 1. Intentar con la API de instant.audio
+    if (apiId) {
+        const apiUrl = `https://api.instant.audio/data/streams/${apiId}/radio-3`;
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(apiUrl)}`;
+        try {
+            const res = await fetchWithTimeout(proxyUrl, 3000);
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.current_track) {
+                    const artist = data.current_track.artist || '';
+                    const title = data.current_track.title || '';
+                    if (artist && title) return `${artist} — ${title}`;
+                    if (title) return title;
+                }
             }
-            if (data.current_track && data.current_track.title) return data.current_track.title;
-            if (data.title) return data.title;
+        } catch (e) { /* Pasar a scraping */ }
+    }
+
+    // 2. Intentar con scraping de emisora.org.es
+    if (slug) {
+        const pageUrl = `https://emisora.org.es/${slug}/`;
+        const proxies = [
+            `https://api.allorigins.win/raw?url=${encodeURIComponent(pageUrl)}`,
+            `https://corsproxy.io/?${encodeURIComponent(pageUrl)}`
+        ];
+        
+        for (let p of proxies) {
+            try {
+                const res = await fetchWithTimeout(p, 3500);
+                if (!res.ok) continue;
+                const html = await res.text();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const meta = doc.querySelector('.playlist__metadata');
+                if (!meta) continue;
+                
+                const songEl = meta.querySelector('.playlist__song-name');
+                const artistEl = meta.querySelector('.playlist__artist-name');
+                const song = songEl ? songEl.textContent.trim() : '';
+                const artist = artistEl ? artistEl.textContent.trim() : '';
+
+                if (artist && song) return `${artist} — ${song}`;
+                if (song) return song;
+                if (artist) return artist;
+            } catch (e) { /* Siguiente proxy */ }
         }
-    } catch (e) {
-        console.warn("Timeout obteniendo metadatos de radio:", e);
     }
     return null;
 }
@@ -263,7 +310,7 @@ async function updateMediaTitle() {
 
                 let desc = item.plot || item.plotoutline || item.tagline || '';
 
-                // 1. Mostrar título e info base INMEDIATAMENTE (evita que se quede en blanco)
+                // 1. Mostrar título e info base INMEDIATAMENTE
                 setMediaText(title, cleanLabel(desc));
                 setActiveSection(item);
 
@@ -282,7 +329,7 @@ async function updateMediaTitle() {
 
                 if (!desc && item.type === 'channel') {
                     const stationLabel = item.title || item.label || '';
-                    if (stationLabel && EMISORA_API_IDS[normalizeStationName(stationLabel)]) {
+                    if (stationLabel) {
                         getRadioMetadata(stationLabel).then(radio => {
                             if (radio) setMediaText(title, cleanLabel(radio));
                         });
@@ -408,10 +455,10 @@ document.querySelectorAll('button[data-action]').forEach(button => {
 });
 
 // =========================================
-// BOTÓN POWER (pulsación corta apaga, larga info)
+// BOTÓN POWER (Configuración 0.8s, Click normal apaga)
 // =========================================
 const powerBtn = document.querySelector('button[data-action="Power"]');
-const POWER_HOLD_MS = 500;
+const POWER_HOLD_MS = 800;
 let powerTimer = null;
 let powerHeld = false;
 let powerLastTouch = 0;
@@ -421,7 +468,7 @@ function powerPressStart() {
     powerTimer = setTimeout(() => {
         powerHeld = true;
         if (navigator.vibrate) navigator.vibrate(50);
-        sendKodiCommand('Input.ExecuteAction', { action: 'playerprocessinfo' });
+        openSetup(); // Abre la configuración
     }, POWER_HOLD_MS);
 }
 
@@ -441,6 +488,35 @@ powerBtn.addEventListener('click', () => {
     if (powerHeld) return;
     sendKodiCommand('System.Shutdown');
 });
+
+// =========================================
+// TÍTULO KODI (Info de reproducción 0.5s)
+// =========================================
+const titleWrapper = document.getElementById('title-wrapper');
+let titlePressTimer = null;
+let titleHeld = false;
+
+function titlePressStart() {
+    clearTimeout(titlePressTimer);
+    titleHeld = false;
+    titlePressTimer = setTimeout(() => {
+        titleHeld = true;
+        if (navigator.vibrate) navigator.vibrate(50);
+        sendKodiCommand('Input.ExecuteAction', { action: 'playerprocessinfo' });
+    }, 500);
+}
+
+function titlePressEnd() {
+    clearTimeout(titlePressTimer);
+}
+
+titleWrapper.addEventListener('touchstart', titlePressStart, { passive: true });
+titleWrapper.addEventListener('touchend', titlePressEnd);
+titleWrapper.addEventListener('touchmove', titlePressEnd);
+titleWrapper.addEventListener('touchcancel', titlePressEnd);
+titleWrapper.addEventListener('mousedown', titlePressStart);
+titleWrapper.addEventListener('mouseup', titlePressEnd);
+titleWrapper.addEventListener('mouseleave', titlePressEnd);
 
 // =========================================
 // LIVE TV (IPTV)
@@ -599,6 +675,17 @@ hiddenSearch.addEventListener('input', (e) => {
     sendKodiCommand('Input.SendText', { text: e.target.value, done: false });
 });
 
+// Cuando el teclado de la tablet se cierra (Enter o blur), recuperamos el fullscreen
+hiddenSearch.addEventListener('blur', () => {
+    setTimeout(() => {
+        const doc = document;
+        const isFs = doc.fullscreenElement || doc.mozFullScreenElement || doc.webkitFullscreenElement;
+        if (!isFs) {
+            toggleBrowserFullscreen();
+        }
+    }, 250);
+});
+
 // Al pulsar ENTER en la tablet
 hiddenSearch.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -631,7 +718,7 @@ document.getElementById('btn-local').addEventListener('click', () => {
     localHistory = [];
     const path = getLocalPath();
     if (!path) {
-        localItems.innerHTML = '<span style="color:white;">Configura la ruta de películas (mantén pulsado el título "Kodi").</span>';
+        localItems.innerHTML = '<span style="color:white;">Configura la ruta de películas (mantén pulsado el botón de apagar 0.8s).</span>';
         return;
     }
     loadLocalFiles(path, 'Películas');
@@ -661,7 +748,7 @@ async function loadLocalFiles(path, title) {
     const result = await sendKodiCommand('Files.GetDirectory', {
         directory: path,
         media: 'video',
-        properties: ['title', 'thumbnail', 'art']
+        properties: ['title', 'thumbnail', 'art', 'poster', 'fanart']
     }, true);
 
     if (!result || !result.files) {
@@ -686,18 +773,29 @@ async function loadLocalFiles(path, title) {
             const applyPoster = (url) => {
                 if (!url) return;
                 const probe = new Image();
-                probe.onload = () => { imgEl.src = url; };
-                probe.onerror = () => { };
+                probe.onload = () => { 
+                    imgEl.src = url; 
+                    console.log("Imagen aplicada con éxito:", url);
+                };
+                probe.onerror = () => { 
+                    console.warn("Fallo al cargar la imagen:", url);
+                };
                 probe.src = url;
             };
 
             const kodiThumb = getKodiImageUrl(item.thumbnail)
-                           || getKodiImageUrl(item.art && item.art.poster);
+                           || getKodiImageUrl(item.art && item.art.poster)
+                           || getKodiImageUrl(item.poster)
+                           || getKodiImageUrl(item.art && item.art.fanart);
 
             if (kodiThumb) {
+                console.log("Intentando cargar miniatura de Kodi:", kodiThumb);
                 const probe = new Image();
                 probe.onload = () => { imgEl.src = kodiThumb; };
-                probe.onerror = () => { getMoviePoster(cleanTitle).then(applyPoster); };
+                probe.onerror = () => { 
+                    console.warn("Fallo miniatura Kodi, buscando en iTunes...");
+                    getMoviePoster(cleanTitle).then(applyPoster); 
+                };
                 probe.src = kodiThumb;
             } else {
                 getMoviePoster(cleanTitle).then(applyPoster);
@@ -793,19 +891,3 @@ setupCancel.addEventListener('click', closeSetup);
 if (!KODI_CONFIG) {
     openSetup();
 }
-
-// Reabrir setup: mantener pulsado el título ~0.8 s
-const titleWrapper = document.getElementById('title-wrapper');
-let titlePressTimer = null;
-
-titleWrapper.addEventListener('touchstart', () => {
-    clearTimeout(titlePressTimer);
-    titlePressTimer = setTimeout(() => {
-        suppressNextClick = true;
-        setTimeout(() => { suppressNextClick = false; }, 600);
-        openSetup();
-    }, 800);
-}, { passive: true });
-titleWrapper.addEventListener('touchend', () => clearTimeout(titlePressTimer));
-titleWrapper.addEventListener('touchmove', () => clearTimeout(titlePressTimer));
-titleWrapper.addEventListener('touchcancel', () => clearTimeout(titlePressTimer));
