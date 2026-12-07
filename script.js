@@ -280,9 +280,19 @@ function launchKodiOnPC(ip) {
             console.error('No se pudo lanzar Kodi en el PC:', e);
         }
     } else {
-        // En local (file:// o http://) el XHR funciona sin problemas
         var xhr = new XMLHttpRequest();
         xhr.open('GET', launchUrl, true);
+        xhr.timeout = 2000; // Esperamos máximo 2 segundos de respuesta
+        
+        xhr.onerror = function() {
+            if (btnApp) {
+                btnApp.classList.remove('kodi-btn-flash');
+                btnApp.classList.add('kodi-btn-pc-off');
+            }
+        };
+        
+        xhr.ontimeout = xhr.onerror;
+        
         xhr.send();
     }
 }

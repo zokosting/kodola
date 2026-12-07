@@ -65,6 +65,10 @@
             if (typeof fetchWeather === 'function') {
                 fetchWeather();
             }
+            var btnApp = document.getElementById('btn-yatse-open-app');
+            if (btnApp) {
+                btnApp.classList.remove('kodi-btn-pc-off');
+            }
         }
     }
 

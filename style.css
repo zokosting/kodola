@@ -109,7 +109,7 @@ body {
     font-size: 20px;
     line-height: 1.4;
     white-space: pre-line;
-    text-align: left;
+    text-align: justify;
 }
 
 #zoko-panel.overflowing::after {
@@ -295,4 +295,12 @@ body {
 .setup-buttons button:active {
     color: #FFFFFF;
     border-color: #7d7d7e;
+}
+
+.kodi-btn-pc-off {
+    border-color: transparent !important;
+}
+
+.kodi-btn-pc-off svg {
+    stroke: #7d7d7e !important; 
 }
