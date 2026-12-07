@@ -295,14 +295,13 @@ html, body {
     margin-bottom: 2vmin;
 }
 
-/* Botones de cierre más pequeños */
 #close-tv, #close-yt, #close-local {
     position: absolute;
     right: 0;
     bottom: 0;
     transform: translateY(50%);
-    width: 12vmin;   /* Reducido de 15.3vmin a 12vmin */
-    height: 12vmin;
+    width: 10vmin;
+    height: 10vmin;
     background-color: #f3694c;
     color: white;
     border: none;

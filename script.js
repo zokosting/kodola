@@ -132,79 +132,132 @@ async function getMoviePoster(title) {
 }
 
 // =========================================
-// METADATOS EN VIVO DE RADIOS (Scraping + API con Codetabs)
+// METADATOS EN VIVO DE RADIOS (emisora.org.es)
 // =========================================
-const EMISORA_API_IDS = {
-    'radio 3': 38, 'radio clasica': 36, 'radio nacional': 35,
-    'cope': 10, 'cadena ser': 4, 'onda cero': 17, 'los 40': 14
-};
+// Pon aquí la URL de tu proxy propio (ver worker.js), p. ej.:
+//   'https://kodola-proxy.TU-USUARIO.workers.dev/'
+// Si se deja vacío se usan proxies públicos, que son poco fiables
+// (cachean respuestas, bloquean la API y fallan a menudo).
+const RADIO_PROXY = '';
 
-const EMISORA_SLUGS = {
-    'radio 3': 'radio-3', 'radio 3 (rne)': 'radio-3', 'radio clasica': 'radio-clasica',
-    'radio nacional': 'radio-nacional', 'cope': 'cope', 'cadena ser': 'cadena-ser',
-    'onda cero': 'onda-cero', 'los 40': 'los40'
+const EMISORA_STATIONS = {
+    'radio 3':         { id: 38, slug: 'radio-3' },
+    'radio 3 (rne)':   { id: 38, slug: 'radio-3' },
+    'radio clasica':   { id: 36, slug: 'radio-clasica' },
+    'radio nacional':  { id: 35, slug: 'radio-nacional' },
+    'cope':            { id: 10, slug: 'cope' },
+    'cadena ser':      { id: 4,  slug: 'cadena-ser' },
+    'onda cero':       { id: 17, slug: 'onda-cero' },
+    'los 40':          { id: 14, slug: 'los40' }
 };
 
 const RADIO_META_TTL = 20000;
 let radioMetaCache = { key: '', text: '', ts: 0 };
+let radioMetaInflight = null; // { key, promise }: evita peticiones solapadas
 
 function normalizeStationName(name) {
     return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 }
 
-async function fetchRadioMetadata(stationName) {
-    const normName = normalizeStationName(stationName);
-    const slug = EMISORA_SLUGS[normName];
-    const apiId = EMISORA_API_IDS[normName];
+// Devuelve la lista de URLs a probar (proxy propio primero; públicos con cache-buster)
+function radioProxyUrls(target) {
+    const sep = target.includes('?') ? '&' : '?';
+    const bust = `${target}${sep}_=${Date.now()}`; // las cachés de los proxies usan la URL como clave
+    const list = [];
+    if (RADIO_PROXY) list.push(`${RADIO_PROXY}?url=${encodeURIComponent(target)}`);
+    list.push(`https://api.allorigins.win/raw?url=${encodeURIComponent(bust)}`);
+    list.push(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(bust)}`);
+    return list;
+}
 
-    // 1. Intentar con la API de instant.audio usando 3 proxies diferentes
-    if (apiId) {
-        const apiUrl = `https://api.instant.audio/data/streams/${apiId}/radio-3`;
-        const proxies = [
-            `https://api.allorigins.win/raw?url=${encodeURIComponent(apiUrl)}`,
-            `https://corsproxy.io/?${encodeURIComponent(apiUrl)}`,
-            `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(apiUrl)}`
-        ];
-        for (let p of proxies) {
-            try {
-                const res = await fetchWithTimeout(p, 3500);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data && data.current_track && data.current_track.title) {
-                        const artist = data.current_track.artist || '';
-                        const title = data.current_track.title || '';
-                        return artist ? `${artist} — ${title}` : title;
-                    }
-                }
-            } catch (e) {}
+async function fetchViaProxies(target) {
+    for (const url of radioProxyUrls(target)) {
+        try {
+            const res = await fetchWithTimeout(url, 6000);
+            if (!res.ok) continue;
+            const text = await res.text();
+            if (text && text.trim()) return text;
+        } catch (e) { /* siguiente proxy */ }
+    }
+    return null;
+}
+
+// Busca de forma tolerante { título, artista } en cualquier JSON
+function findTrackInJson(node, depth = 0) {
+    if (!node || typeof node !== 'object' || depth > 6) return null;
+    if (!Array.isArray(node)) {
+        const keys = Object.keys(node);
+        const tKey = keys.find(k => /^(title|song|song_name|track|track_name|name)$/i.test(k) && typeof node[k] === 'string');
+        const aKey = keys.find(k => /^(artist|artist_name|author|performer)$/i.test(k) && typeof node[k] === 'string');
+        if (tKey && aKey && node[tKey].trim()) {
+            return { title: node[tKey].trim(), artist: node[aKey].trim() };
         }
+        // prioridad a las claves que suenan a "ahora mismo"
+        const pref = keys.filter(k => /current|now|live|playing/i.test(k));
+        for (const k of pref.concat(keys.filter(k => !pref.includes(k)))) {
+            const r = findTrackInJson(node[k], depth + 1);
+            if (r) return r;
+        }
+        return null;
+    }
+    for (const item of node) { // en las listas, el primero es el más reciente
+        const r = findTrackInJson(item, depth + 1);
+        if (r) return r;
+    }
+    return null;
+}
+
+function formatTrack(t) {
+    if (!t || !t.title) return null;
+    return t.artist ? `${t.artist} — ${t.title}` : t.title;
+}
+
+// Extrae la canción de la página HTML (fila marcada "En vivo")
+function findTrackInHtml(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+    const meta = doc.querySelector('.playlist__metadata');
+    if (meta) {
+        const song = (meta.querySelector('.playlist__song-name') || {}).textContent;
+        const artist = (meta.querySelector('.playlist__artist-name') || {}).textContent;
+        const t = formatTrack({ title: (song || '').trim(), artist: (artist || '').trim() });
+        if (t) return t;
     }
 
-    // 2. Si falla la API, parseamos la web
-    if (slug) {
-        const pageUrl = `https://emisora.org.es/${slug}/`;
-        const proxies = [
-            `https://api.allorigins.win/raw?url=${encodeURIComponent(pageUrl)}`,
-            `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(pageUrl)}`
-        ];
-        for (let p of proxies) {
-            try {
-                const res = await fetchWithTimeout(p, 3500);
-                if (!res.ok) continue;
-                const html = await res.text();
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(html, 'text/html');
-                const meta = doc.querySelector('.playlist__metadata');
-                if (meta) {
-                    const songEl = meta.querySelector('.playlist__song-name');
-                    const artistEl = meta.querySelector('.playlist__artist-name');
-                    const song = songEl ? songEl.textContent.trim() : '';
-                    const artist = artistEl ? artistEl.textContent.trim() : '';
-                    if (artist && song) return `${artist} — ${song}`;
-                    if (song) return song;
-                }
-            } catch (e) {}
+    // Plan B: localizar el "En vivo" y subir hasta una fila con título y artista
+    const live = Array.from(doc.querySelectorAll('body *')).find(el =>
+        el.children.length === 0 && /^\s*en vivo\s*$/i.test(el.textContent));
+    if (live) {
+        let row = live.parentElement;
+        for (let i = 0; i < 5 && row; i++, row = row.parentElement) {
+            const lines = row.innerText !== undefined ? row.innerText : row.textContent;
+            const parts = lines.split('\n').map(s => s.trim()).filter(s => s && !/^en vivo$/i.test(s));
+            if (parts.length >= 2) return `${parts[1]} — ${parts[0]}`;
         }
+    }
+    return null;
+}
+
+async function fetchRadioMetadata(stationName) {
+    const st = EMISORA_STATIONS[normalizeStationName(stationName)];
+    if (!st) return null;
+
+    // 1. API de instant.audio (la que usa la propia web)
+    const apiText = await fetchViaProxies(`https://api.instant.audio/data/streams/${st.id}/${st.slug}`);
+    if (apiText) {
+        try {
+            const r = formatTrack(findTrackInJson(JSON.parse(apiText)));
+            if (r) return r;
+        } catch (e) { /* no era JSON */ }
+    }
+
+    // 2. La página HTML
+    const html = await fetchViaProxies(`https://emisora.org.es/${st.slug}/`);
+    if (html) {
+        try {
+            const r = findTrackInHtml(html);
+            if (r) return r;
+        } catch (e) {}
     }
     return null;
 }
@@ -213,14 +266,31 @@ async function getRadioMetadata(stationName) {
     const key = normalizeStationName(stationName);
     const now = Date.now();
     if (radioMetaCache.key === key && (now - radioMetaCache.ts) < RADIO_META_TTL) {
-        return radioMetaCache.text;
+        return radioMetaCache.text || null;
     }
-    
-    const text = await fetchRadioMetadata(stationName);
-    // Si falla (text es null), guardamos string vacío para limpiar la caché y no congelar el título.
-    radioMetaCache = { key: key, text: text || '', ts: now };
-    return text;
+    // Si ya hay una petición en curso para esta emisora, esperar a esa
+    if (radioMetaInflight && radioMetaInflight.key === key) return radioMetaInflight.promise;
+
+    const promise = fetchRadioMetadata(stationName).then(text => {
+        radioMetaCache = { key: key, text: text || '', ts: Date.now() };
+        return text;
+    }).finally(() => {
+        if (radioMetaInflight && radioMetaInflight.promise === promise) radioMetaInflight = null;
+    });
+    radioMetaInflight = { key: key, promise: promise };
+    return promise;
 }
+
+// Para depurar desde la consola del navegador: await debugRadio('Radio 3')
+window.debugRadio = async function (name) {
+    const st = EMISORA_STATIONS[normalizeStationName(name)];
+    if (!st) return console.log('Emisora no configurada');
+    const api = await fetchViaProxies(`https://api.instant.audio/data/streams/${st.id}/${st.slug}`);
+    console.log('API:', api ? api.slice(0, 1500) : 'sin respuesta');
+    const html = await fetchViaProxies(`https://emisora.org.es/${st.slug}/`);
+    console.log('HTML:', html ? `${html.length} bytes` : 'sin respuesta');
+    console.log('Resultado final:', await fetchRadioMetadata(name));
+};
 
 // =========================================
 // COMUNICACIÓN CON KODI
@@ -319,34 +389,34 @@ async function updateMediaTitle() {
                 title = cleanLabel(title);
                 desc = cleanLabel(desc);
 
-                setMediaText(title, desc);
+                // Evita parpadeo: mientras se refresca, se mantiene la última canción de la radio
+                let shownDesc = desc;
+                if (item.type === 'channel' && !desc && radioMetaCache.text &&
+                    radioMetaCache.key === normalizeStationName(item.label || item.channelname || item.title || '')) {
+                    shownDesc = cleanLabel(radioMetaCache.text);
+                }
+                setMediaText(title, shownDesc);
                 setActiveSection(item);
 
                 // Si es canal y no tiene EPG, buscamos metadatos en la radio
                 if (item.type === 'channel' && !desc) {
                     const key = item.id + '|' + title;
+                    const stationLabel = item.label || item.channelname || item.title || '';
+                    const showRadio = () => getRadioMetadata(stationLabel).then(radio => {
+                        // Solo se aplica si seguimos en el mismo canal
+                        if (mediaTitleEl.textContent === title) setMediaText(title, radio ? cleanLabel(radio) : '');
+                    });
                     if (epgCache.key !== key || Date.now() - epgCache.ts > 60000) {
+                        epgCache = { key: key, desc: '', ts: Date.now() };
                         getEpgNow(item.id).then(epgDesc => {
                             epgCache = { key: key, desc: epgDesc, ts: Date.now() };
-                            if (epgDesc) {
-                                setMediaText(title, cleanLabel(epgDesc));
-                            } else {
-                                const stationLabel = item.label || item.channelname || item.title || '';
-                                getRadioMetadata(stationLabel).then(radio => {
-                                    // Si falla la radio (devuelve null), se limpia el texto
-                                    if (radio) setMediaText(title, cleanLabel(radio));
-                                    else setMediaText(title, ""); 
-                                });
-                            }
+                            if (epgDesc) setMediaText(title, cleanLabel(epgDesc));
+                            else showRadio();
                         });
                     } else if (epgCache.desc) {
                         setMediaText(title, cleanLabel(epgCache.desc));
                     } else {
-                        const stationLabel = item.label || item.channelname || item.title || '';
-                        getRadioMetadata(stationLabel).then(radio => {
-                            if (radio) setMediaText(title, cleanLabel(radio));
-                            else setMediaText(title, "");
-                        });
+                        showRadio();
                     }
                 }
             }
