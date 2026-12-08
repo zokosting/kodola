@@ -73,60 +73,96 @@ function getKodiImageUrl(thumb) {
     return `${KODI_IMG_URL}${encodeURIComponent(thumb)}`;
 }
 
-function generateFallbackImage(text) {
-    let shortText = text.length > 18 ? text.substring(0, 18) + '...' : text;
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-        <rect width="400" height="400" fill="#2b2b36"/>
-        <path d="M160,130 L240,130 L240,270 L160,270 Z M170,140 L230,140 L230,260 L170,260 Z" fill="#55c7c2" opacity="0.3"/>
-        <rect x="175" y="145" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
-        <rect x="175" y="175" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
-        <rect x="175" y="205" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
-        <rect x="175" y="235" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
-        <rect x="215" y="145" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
-        <rect x="215" y="175" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
-        <rect x="215" y="205" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
-        <rect x="215" y="235" width="10" height="10" fill="#55c7c2" opacity="0.6"/>
-        <text x="50%" y="320" fill="#55c7c2" font-size="24" font-family="sans-serif" text-anchor="middle" font-weight="bold">${shortText}</text>
-    </svg>`;
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
 // =========================================
 // PÓSTER DE PELÍCULA (iTunes + proxies)
 // =========================================
+const POSTER_CACHE_KEY = 'kodi_movie_posters';
+let posterCache = {};
+try { posterCache = JSON.parse(localStorage.getItem(POSTER_CACHE_KEY)) || {}; } catch (e) {}
+let posterSaveTimer = null;
+let posterRouteFirst = 0;      // última ruta que funcionó: se prueba primero
+let posterGeneration = 0;      // cambia al abrir otra carpeta: cancela búsquedas pendientes
+let posterActive = 0;
+const posterQueue = [];
+
+function savePosterCache() {
+    clearTimeout(posterSaveTimer);
+    posterSaveTimer = setTimeout(() => {
+        try { localStorage.setItem(POSTER_CACHE_KEY, JSON.stringify(posterCache)); } catch (e) {}
+    }, 1500);
+}
+
+function cleanMovieTitle(title) {
+    return title.replace(/\.[^/.]+$/, '')
+                .replace(/\(.*?\)/g, '')
+                .replace(/\[.*?\]/g, '')
+                .replace(/(1080p|720p|4k|bluray|bdrip|dvdrip|hdtv|web-dl)/gi, '')
+                .replace(/_/g, ' ')
+                .replace(/([a-z])([A-Z])/g, '$1 $2')   // "AntBully" -> "Ant Bully"
+                .trim();
+}
+
+function smallPoster(url) {
+    return url ? url.replace(/\d+x\d+bb/, '200x200bb') : '';
+}
+
+function getCachedPoster(title) {
+    const key = cleanMovieTitle(title);
+    return key && posterCache[key] ? smallPoster(posterCache[key]) : '';
+}
+
+function queuePoster(title) {
+    return new Promise(resolve => {
+        posterQueue.push({ title: title, resolve: resolve, gen: posterGeneration });
+        runPosterQueue();
+    });
+}
+
+function runPosterQueue() {
+    while (posterActive < 3 && posterQueue.length) {
+        const job = posterQueue.shift();
+        if (job.gen !== posterGeneration) { job.resolve(null); continue; }
+        posterActive++;
+        getMoviePoster(job.title)
+            .then(url => job.resolve(url), () => job.resolve(null))
+            .then(() => { posterActive--; runPosterQueue(); });
+    }
+}
+
 async function getMoviePoster(title) {
-    let cleanTitle = title.replace(/\.[^/.]+$/, "")
-                        .replace(/\(.*?\)/g, '')
-                        .replace(/\[.*?\]/g, '')
-                        .replace(/(1080p|720p|4k|bluray|bdrip|dvdrip|hdtv|web-dl)/gi, '')
-                        .replace(/_/g, ' ')
-                        .trim();
-    if (!cleanTitle) return null;
+    const key = cleanMovieTitle(title);
+    if (!key) return null;
+    if (key in posterCache) return posterCache[key] ? smallPoster(posterCache[key]) : null;
 
-    let cache = {};
-    try { cache = JSON.parse(localStorage.getItem('kodi_movie_posters')) || {}; } catch (e) {}
-    if (cache[cleanTitle]) return cache[cleanTitle];
-
-    const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&entity=movie&limit=1`;
-    const candidates = [
-        itunesUrl, // A veces funciona directo
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(itunesUrl)}`,
-        `https://corsproxy.io/?${encodeURIComponent(itunesUrl)}`,
-        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(itunesUrl)}`
+    const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(key)}&entity=movie&limit=1`;
+    const routes = [
+        u => u,                                                                   // directa
+        u => RADIO_PROXY ? `${RADIO_PROXY}?url=${encodeURIComponent(u)}` : null,  // tu proxy
+        u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+        u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+        u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
     ];
+    const order = [posterRouteFirst];
+    for (let i = 0; i < routes.length; i++) if (i !== posterRouteFirst) order.push(i);
 
-    for (let i = 0; i < candidates.length; i++) {
+    for (let n = 0; n < order.length; n++) {
+        const idx = order[n];
+        const url = routes[idx](itunesUrl);
+        if (!url) continue;
         try {
-            const res = await fetchWithTimeout(candidates[i], 4000);
+            const res = await fetchWithTimeout(url, 3000);
             if (!res.ok) continue;
             const data = await res.json();
+            posterRouteFirst = idx;
             if (data.resultCount > 0 && data.results[0].artworkUrl100) {
-                const imgUrl = data.results[0].artworkUrl100.replace('100x100bb', '600x600bb');
-                cache[cleanTitle] = imgUrl;
-                try { localStorage.setItem('kodi_movie_posters', JSON.stringify(cache)); } catch (e) {}
-                return imgUrl;
+                posterCache[key] = data.results[0].artworkUrl100.replace('100x100bb', '600x600bb');
+                savePosterCache();
+                return smallPoster(posterCache[key]);
             }
-        } catch (e) { /* siguiente proxy */ }
+            posterCache[key] = '';      // iTunes respondió: no hay póster (no se repite la búsqueda)
+            savePosterCache();
+            return null;
+        } catch (e) { /* siguiente ruta */ }
     }
     return null;
 }
@@ -852,6 +888,7 @@ localBack.addEventListener('click', () => {
 });
 
 async function loadLocalFiles(path, title) {
+    posterGeneration++;   // cancela búsquedas de póster de la carpeta anterior
     localTitle.innerText = cleanLabel(title);
     localItems.innerHTML = '<span style="color:white;">Cargando...</span>';
 
@@ -871,6 +908,9 @@ async function loadLocalFiles(path, title) {
         return;
     }
 
+    // GIF transparente de 1x1: el recuadro se ve con el fondo oscuro del CSS
+    const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
     localItems.innerHTML = '';
     result.files.forEach(item => {
         const btn = document.createElement('button');
@@ -878,35 +918,41 @@ async function loadLocalFiles(path, title) {
 
         const rawTitle = cleanLabel(item.label);
         const cleanTitle = rawTitle.replace(/\.[^/.]+$/, '');
+        const isFile = item.isFolder === false || item.filetype === 'file';
 
-        const fallbackUrl = generateFallbackImage(cleanTitle);
-        btn.innerHTML = `<img src="${fallbackUrl}"> <span>${rawTitle}</span>`;
+        btn.innerHTML = `<img src="${BLANK}"> <span>${rawTitle}</span>`;
 
-        if (item.isFolder === false || item.filetype === 'file') {
+        if (isFile) {
             const imgEl = btn.querySelector('img');
 
             const applyPoster = (url) => {
                 if (!url) return;
                 const probe = new Image();
                 probe.onload = () => { imgEl.src = url; };
-                probe.onerror = () => { };
                 probe.src = url;
             };
 
-// Prioridad: póster real de la biblioteca. Se descartan los fotogramas
-// extraídos del vídeo (image://video@...), que no son portadas.
-const art = item.art || {};
-let rawThumb = art.poster || item.thumbnail || '';
-if (/^image:\/\/video@/i.test(rawThumb)) rawThumb = '';
-const kodiThumb = getKodiImageUrl(rawThumb);
+            const fromItunes = () => {
+                const cached = getCachedPoster(cleanTitle);
+                if (cached) imgEl.src = cached;               // instantáneo
+                else queuePoster(cleanTitle).then(applyPoster);
+            };
+
+            // Póster real de la biblioteca de Kodi; se descartan los fotogramas image://video@...
+            const art = item.art || {};
+            let rawThumb = art.poster || item.thumbnail || '';
+            if (/^image:\/\/video@/i.test(rawThumb)) rawThumb = '';
+            // TMDB "original" pesa mucho: se pide la versión w185
+            rawThumb = rawThumb.replace(/(\/t\/p\/|%2ft%2fp%2f)original/i, '$1w185');
+            const kodiThumb = getKodiImageUrl(rawThumb);
 
             if (kodiThumb) {
                 const probe = new Image();
                 probe.onload = () => { imgEl.src = kodiThumb; };
-                probe.onerror = () => { getMoviePoster(cleanTitle).then(applyPoster); };
+                probe.onerror = fromItunes;
                 probe.src = kodiThumb;
             } else {
-                getMoviePoster(cleanTitle).then(applyPoster);
+                fromItunes();
             }
         }
 
