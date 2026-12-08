@@ -93,7 +93,7 @@ function updateUI(data) {
             svgIcon = '<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
         } else {
             // Luna
-            svgIcon = '<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+            svgIcon = '<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(10 12 12)"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></g></svg>';
         }
     } 
     // Icono de Sol/Luna tras nubes (Código 2)
@@ -116,13 +116,7 @@ function updateUI(data) {
             </svg>`;
         } else {
             // Luna tras nubes
-            svgIcon = `<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <g transform="translate(5.5, 0.5) scale(0.75)">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                </g>   
-                <path transform="translate(1.5, 6.0) scale(0.65, 0.65)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="#000000" stroke="#000000" stroke-width="6"></path>
-                <path transform="translate(1.5, 6.0) scale(0.65, 0.65)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="none" stroke="#FFFFFF" stroke-width="2"></path>
-            </svg>`;
+            svgIcon = `<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(5.5, 0.5) scale(0.75)"><g transform="rotate(10 12 12)"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></g></g><path transform="translate(1.5, 6.0) scale(0.65, 0.65)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="#000000" stroke="#000000" stroke-width="6"></path><path transform="translate(1.5, 6.0) scale(0.65, 0.65)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="none" stroke="#FFFFFF" stroke-width="2"></path></svg>`;
         }
     }
     // Icono de Nube (Códigos 3, 45, 48)
