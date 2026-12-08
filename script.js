@@ -58,7 +58,6 @@ function syncKodiPanelWidth() {
 }
 
 function updateUI(data) {
- // console.log("Última actualización: " + new Date().toLocaleTimeString());
     var current = data.current_weather;
     var daily = data.daily;
     var hourly = data.hourly;
@@ -85,29 +84,46 @@ function updateUI(data) {
     document.getElementById('details-row2').innerHTML = 'Viento desde <span class="wind-highlight">' + windDir + '</span> de hasta <span class="wind-highlight">' + windSpeed + '</span> km/h';
 
     var code = current.weathercode;
+    var isDay = current.is_day === 1;
     var svgIcon = '';
     
     // Icono de Sol (Códigos 0: despejado, 1: principalmente despejado)
     if (code === 0 || code === 1) {
-        svgIcon = '<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
+        if (isDay) {
+            svgIcon = '<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
+        } else {
+            // Luna
+            svgIcon = '<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+        }
     } 
-    // Icono de Sol tras nubes (Código 2)
+    // Icono de Sol/Luna tras nubes (Código 2)
     else if (code === 2) {
-        svgIcon = `<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <g transform="translate(5.5, 0.5) scale(0.75)">
-        <circle cx="12" cy="12" r="5"></circle>
-        <line x1="12" y1="1" x2="12" y2="3"></line>
-        <line x1="12" y1="21" x2="12" y2="23"></line>
-        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-        <line x1="1" y1="12" x2="3" y2="12"></line>
-        <line x1="21" y1="12" x2="23" y2="12"></line>
-        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-    </g>   
-    <path transform="translate(1.5, 6.0) scale(0.65, 0.65)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="#000000" stroke="#000000" stroke-width="6"></path>
-    <path transform="translate(1.5, 6.0) scale(0.65, 0.65)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="none" stroke="#FFFFFF" stroke-width="2"></path>
-</svg>`;
+        if (isDay) {
+            svgIcon = `<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <g transform="translate(5.5, 0.5) scale(0.75)">
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <line x1="12" y1="1" x2="12" y2="3"></line>
+                    <line x1="12" y1="21" x2="12" y2="23"></line>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                    <line x1="1" y1="12" x2="3" y2="12"></line>
+                    <line x1="21" y1="12" x2="23" y2="12"></line>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                </g>   
+                <path transform="translate(1.5, 6.0) scale(0.65, 0.65)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="#000000" stroke="#000000" stroke-width="6"></path>
+                <path transform="translate(1.5, 6.0) scale(0.65, 0.65)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="none" stroke="#FFFFFF" stroke-width="2"></path>
+            </svg>`;
+        } else {
+            // Luna tras nubes
+            svgIcon = `<svg width="166" height="166" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <g transform="translate(5.5, 0.5) scale(0.75)">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </g>   
+                <path transform="translate(1.5, 6.0) scale(0.65, 0.65)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="#000000" stroke="#000000" stroke-width="6"></path>
+                <path transform="translate(1.5, 6.0) scale(0.65, 0.65)" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="none" stroke="#FFFFFF" stroke-width="2"></path>
+            </svg>`;
+        }
     }
     // Icono de Nube (Códigos 3, 45, 48)
     else if (code === 3 || (code >= 45 && code <= 48)) {
@@ -133,6 +149,8 @@ function updateUI(data) {
     document.getElementById('icon').innerHTML = svgIcon;
     syncKodiPanelWidth();
 }
+
+// ... (resto de funciones de Kodi y Zoko sin cambios) ...
 
 function loadKodiConfig() {
     try {
@@ -248,7 +266,12 @@ function checkKodiStatusAndOpen() {
             isKodiOpen = true;
             clearTimeout(timeoutId);
             try { wsCheck.close(); } catch(e){}
-            openYatseApp();
+            
+            // CAMBIO: Abrir la URL de Kodi en la misma pestaña
+            window.location.href = 'http://' + cfg.ip + ':8080/';
+            
+            // --- CÓDIGO ANTIGUO PARA ABRIR YATSE (COMENTADO POR SI SE QUIERE RESTAURAR) ---
+            // openYatseApp();
         };
     } catch(e) {
         clearTimeout(timeoutId);

@@ -28,7 +28,7 @@
     <div id="kodi-panel" aria-label="Acceso rápido a Kodi">
         <!-- Botón inteligente -->
         <button id="btn-yatse-open-app" class="kodi-btn kodi-btn-app" type="button" title="Encender Kodi o Abrir mando a distancia" aria-label="Abrir Kodi a distancia">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="2,15.5 12,8.5 22,15.5" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="2,15.5 12,8.5 22,15.5" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
         </button>
         <div class="kodi-row">
             <button id="btn-kodi-vol-down" class="kodi-btn" type="button" title="Bajar volumen" aria-label="Bajar volumen Kodi">
@@ -50,13 +50,24 @@
         return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
     }
 
-    function goFullScreen() {
-        if (isFullScreen()) return;
-        var elem = document.documentElement;
-        var request = elem.requestFullscreen || elem.webkitRequestFullscreen || elem.mozRequestFullScreen;
-        if (request) {
-            var result = request.call(elem);
-            if (result && result.catch) result.catch(function() {});
+    // Función que alterna entre entrar y salir de pantalla completa (igual que en el mando)
+    function toggleFullScreen() {
+        var doc = document;
+        var el = doc.documentElement;
+        var isFs = isFullScreen();
+        
+        if (!isFs) {
+            var request = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
+            if (request) {
+                var result = request.call(el);
+                if (result && result.catch) result.catch(function() {});
+            }
+        } else {
+            var exit = doc.exitFullscreen || doc.webkitExitFullscreen || doc.mozCancelFullScreen;
+            if (exit) {
+                var result = exit.call(doc);
+                if (result && result.catch) result.catch(function() {});
+            }
         }
     }
 
@@ -76,7 +87,7 @@
     document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     document.addEventListener('mozfullscreenchange', onFullscreenChange);
 
-    window.addEventListener('load', goFullScreen);
+    window.addEventListener('load', toggleFullScreen);
 
     function isInteractiveTarget(node) {
         while (node && node !== document) {
@@ -86,7 +97,7 @@
         return false;
     }
     document.addEventListener('click', function(e) {
-        if (!isInteractiveTarget(e.target)) goFullScreen();
+        if (!isInteractiveTarget(e.target)) toggleFullScreen();
     });
 </script>    
     <script src="script.js"></script>
