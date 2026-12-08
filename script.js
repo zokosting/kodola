@@ -893,8 +893,12 @@ async function loadLocalFiles(path, title) {
                 probe.src = url;
             };
 
-            const kodiThumb = getKodiImageUrl(item.thumbnail)
-                           || getKodiImageUrl(item.art && item.art.poster);
+// Prioridad: póster real de la biblioteca. Se descartan los fotogramas
+// extraídos del vídeo (image://video@...), que no son portadas.
+const art = item.art || {};
+let rawThumb = art.poster || item.thumbnail || '';
+if (/^image:\/\/video@/i.test(rawThumb)) rawThumb = '';
+const kodiThumb = getKodiImageUrl(rawThumb);
 
             if (kodiThumb) {
                 const probe = new Image();
@@ -995,3 +999,21 @@ setupCancel.addEventListener('click', closeSetup);
 if (!KODI_CONFIG) {
     openSetup();
 }
+
+// =========================================
+// FORZAR PANTALLA COMPLETA AL CARGAR
+// =========================================
+window.addEventListener('load', () => {
+    // Pequeño retraso de 100ms para asegurar que el DOM está listo
+    setTimeout(() => {
+        const doc = document;
+        const el = document.documentElement;
+        const isFs = doc.fullscreenElement || doc.mozFullScreenElement || doc.webkitFullscreenElement;
+        
+        if (!isFs) {
+            if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+            else if (el.mozRequestFullScreen) el.mozRequestFullScreen();
+            else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        }
+    }, 100);
+});
