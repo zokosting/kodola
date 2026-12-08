@@ -8,6 +8,18 @@ var YATSE_PACKAGE = 'org.leetzone.android.yatsewidgetfree';
 var KODI_STORAGE_KEY = 'kodiConfigWs';
 var KODI_DEFAULT_WS_PORT = '9090';
 
+// Tiempos del botón inteligente (ms)
+var KODI_LAUNCH_PORT = '5000';       // puerto del servicio del PC que arranca Kodi
+var KODI_CHECK_TIMEOUT = 1000;       // espera máx. a que el PC conteste algo en el 9090 (solo si no contesta nada)
+var KODI_LAUNCH_TIMEOUT = 2000;      // espera máx. a la respuesta del lanzador (:5000)
+var KODI_FLASH_MS = 3000;            // duración del borde degradado
+var KODI_RELAUNCH_LOCK_MS = 5000;    // tras mandar la orden, no se repite durante este tiempo
+
+// Estado interno
+var kodiBusy = false;
+var kodiLockUntil = 0;
+var kodiFlashTimer = null;
+
 function getLocationByIP() {
     var xhrGeo = new XMLHttpRequest();
     xhrGeo.open('GET', 'https://ipwho.is/', true);
@@ -236,82 +248,150 @@ function openYatseApp() {
         YATSE_PACKAGE + fallback + ';end';
 }
 
+// ---------------------------------------------------------------------------
+// Botón inteligente: estados visuales
+//   'normal'    -> borde fino y flecha azul
+//   'launching' -> borde grueso con degradado (arrancando Kodi en el PC)
+//   'pc-off'    -> sin borde y flecha gris (el PC no contesta)
+// Solo uno de los estados está activo a la vez.
+// ---------------------------------------------------------------------------
+function setKodiBtnState(state) {
+    var btn = document.getElementById('btn-yatse-open-app');
+    if (!btn) return;
+    clearTimeout(kodiFlashTimer);
+    btn.classList.remove('kodi-btn-flash');
+    btn.classList.remove('kodi-btn-pc-off');
+    if (state === 'launching') {
+        btn.classList.add('kodi-btn-flash');
+        kodiFlashTimer = setTimeout(function() {
+            btn.classList.remove('kodi-btn-flash');
+        }, KODI_FLASH_MS);
+    } else if (state === 'pc-off') {
+        btn.classList.add('kodi-btn-pc-off');
+    }
+}
+
+// Comprueba si algo contesta en la URL del lanzador (puerto 5000).
+// - Con fetch en modo 'no-cors' basta con que el servidor responda (aunque no envíe
+//   cabeceras CORS) para dar el PC por encendido; solo falla si no hay conexión.
+// - Sin fetch usa XHR (ahí un servidor sin CORS se vería como fallo).
+// Llama exactamente a UNO de los dos callbacks.
+function pingLauncher(url, timeoutMs, onAnswer, onNoAnswer) {
+    var finished = false;
+    var timer = setTimeout(function() {
+        if (finished) return;
+        finished = true;
+        onNoAnswer();
+    }, timeoutMs);
+
+    function ok() {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        onAnswer();
+    }
+    function ko() {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        onNoAnswer();
+    }
+
+    if (window.fetch) {
+        window.fetch(url, { mode: 'no-cors', cache: 'no-store' }).then(ok, ko);
+    } else {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.onload = ok;
+        xhr.onerror = ko;
+        xhr.send();
+    }
+}
+
 function checkKodiStatusAndOpen() {
     var cfg = loadKodiConfig();
     if (!cfg || !cfg.ip) {
         openKodiSetup();
         return;
     }
+    if (kodiBusy) return; // ya hay una comprobación en curso
+    kodiBusy = true;
 
-    var isKodiOpen = false;
-    var wsCheck;
     var address = cfg.ip + ':' + (cfg.port || KODI_DEFAULT_WS_PORT);
+    var decided = false;
+    var wsCheck = null;
+    var timeoutId = null;
 
-    var timeoutId = setTimeout(function() {
-        if (wsCheck) { try { wsCheck.close(); } catch(e){} }
-        if (!isKodiOpen) {
-            launchKodiOnPC(cfg.ip);
+    // Se ejecuta UNA sola vez, con la primera señal que llegue.
+    //   kodiIsOpen : el puerto 9090 aceptó la conexión
+    //   pcAnswered : el PC contestó algo (aunque fuera rechazando la conexión)
+    function decide(kodiIsOpen, pcAnswered) {
+        if (decided) return;
+        decided = true;
+        clearTimeout(timeoutId);
+        if (wsCheck) { try { wsCheck.close(); } catch (e) {} }
+
+        if (kodiIsOpen) {
+            kodiBusy = false;
+            window.location.href = 'http://' + cfg.ip + ':8080/';
+            // --- CÓDIGO ANTIGUO PARA ABRIR YATSE (COMENTADO POR SI SE QUIERE RESTAURAR) ---
+            // openYatseApp();
+        } else if (Date.now() < kodiLockUntil) {
+            // Ya se mandó la orden de arranque hace poco: no se repite
+            kodiBusy = false;
+        } else {
+            launchKodiOnPC(cfg.ip, pcAnswered);
         }
-    }, 1500);
+    }
 
     try {
         wsCheck = new WebSocket('ws://' + address + '/jsonrpc');
-        wsCheck.onopen = function() {
-            isKodiOpen = true;
-            clearTimeout(timeoutId);
-            try { wsCheck.close(); } catch(e){}
-            
-            // CAMBIO: Abrir la URL de Kodi en la misma pestaña
-            window.location.href = 'http://' + cfg.ip + ':8080/';
-            
-            // --- CÓDIGO ANTIGUO PARA ABRIR YATSE (COMENTADO POR SI SE QUIERE RESTAURAR) ---
-            // openYatseApp();
-        };
-    } catch(e) {
-        clearTimeout(timeoutId);
-        launchKodiOnPC(cfg.ip);
+    } catch (e) {
+        decide(false, false);
+        return;
     }
+
+    wsCheck.onopen = function() { decide(true, true); };
+    // PC encendido y Kodi apagado: el PC rechaza la conexión al instante -> sin esperas
+    wsCheck.onerror = function() { decide(false, true); };
+    wsCheck.onclose = function() { decide(false, true); };
+    // PC apagado (o firewall que descarta paquetes): no llega ninguna señal, solo queda el tiempo
+    timeoutId = setTimeout(function() { decide(false, false); }, KODI_CHECK_TIMEOUT);
 }
 
-function launchKodiOnPC(ip) {
-    console.log("Kodi está apagado. Activando en el PC...");
-    
-    // Feedback visual
-    var btnApp = document.getElementById('btn-yatse-open-app');
-    if (btnApp) {
-        btnApp.classList.add('kodi-btn-flash');
-        setTimeout(function(){ btnApp.classList.remove('kodi-btn-flash'); }, 3000);
-    }
-
-    var launchUrl = 'http://' + ip + ':5000/';
-
-    var now = Date.now();
-    if (launchKodiOnPC.last && now - launchKodiOnPC.last < 5000) return;
-    launchKodiOnPC.last = now;
+// pcAnswered = true  -> el PC ya contestó (rechazó el 9090): borde degradado inmediato
+// pcAnswered = false -> no sabemos nada aún: el estado lo decide la respuesta del :5000
+function launchKodiOnPC(ip, pcAnswered) {
+    console.log('Kodi está apagado. Activando en el PC...');
+    kodiLockUntil = Date.now() + KODI_RELAUNCH_LOCK_MS;
 
     if (location.protocol === 'https:') {
+        // Desde https el navegador bloquea las peticiones http (contenido mixto): no se puede
+        // saber si el PC contesta. Solo se manda la orden y se muestra el borde.
+        setKodiBtnState('launching');
         try {
-            var wsLaunch = new WebSocket('ws://' + ip + ':5000/');
+            var wsLaunch = new WebSocket('ws://' + ip + ':' + KODI_LAUNCH_PORT + '/');
             setTimeout(function() { try { wsLaunch.close(); } catch (e) {} }, 3000);
         } catch (e) {
             console.error('No se pudo lanzar Kodi en el PC:', e);
         }
-    } else {
-        var xhr = new XMLHttpRequest();
-        xhr.open('GET', launchUrl, true);
-        xhr.timeout = 2000; // Esperamos máximo 2 segundos de respuesta
-        
-        xhr.onerror = function() {
-            if (btnApp) {
-                btnApp.classList.remove('kodi-btn-flash');
-                btnApp.classList.add('kodi-btn-pc-off');
-            }
-        };
-        
-        xhr.ontimeout = xhr.onerror;
-        
-        xhr.send();
+        kodiBusy = false;
+        return;
     }
+
+    if (pcAnswered) setKodiBtnState('launching');
+
+    pingLauncher('http://' + ip + ':' + KODI_LAUNCH_PORT + '/', KODI_LAUNCH_TIMEOUT,
+        function() { // el lanzador contestó: el PC está encendido
+            kodiBusy = false;
+            if (!pcAnswered) setKodiBtnState('launching');
+        },
+        function() { // el lanzador no contesta: PC apagado, en el momento
+            kodiBusy = false;
+            kodiLockUntil = 0;
+            setKodiBtnState('pc-off');
+        }
+    );
 }
 
 function closeKodiSetup() {
