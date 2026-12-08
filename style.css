@@ -134,6 +134,7 @@ html, body {
     margin-bottom: 1vmin;
     fill: currentColor;
     flex-shrink: 0;
+    text-transform: capitalize;
 }
 
 .btn-action.section-active,

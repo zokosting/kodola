@@ -882,7 +882,7 @@ async function loadLocalFiles(path, title) {
         const fallbackUrl = generateFallbackImage(cleanTitle);
         btn.innerHTML = `<img src="${fallbackUrl}"> <span>${rawTitle}</span>`;
 
-        if (item.isFolder === false) {
+        if (item.isFolder === false || item.filetype === 'file') {
             const imgEl = btn.querySelector('img');
 
             const applyPoster = (url) => {
