@@ -10,7 +10,7 @@ var KODI_DEFAULT_WS_PORT = '9090';
 
 // Tiempos del botón inteligente (ms)
 var KODI_LAUNCH_PORT = '5000';       // puerto del servicio del PC que arranca Kodi
-var KODI_CHECK_TIMEOUT = 750;        // espera máx a que el PC conteste algo en el 9090
+var KODI_CHECK_TIMEOUT = 2000;        // espera máx a que el PC conteste algo en el 9090
 var KODI_VERIFY_DELAY = 5000;        // margen >2s tras llamar al 5000 para que Kodi abra el 9090
 var KODI_FLASH_MS = 3000;            // duración del borde degradado
 var KODI_RELAUNCH_LOCK_MS = 5000;    // tras mandar la orden, no se repite durante este tiempo
