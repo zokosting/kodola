@@ -10,8 +10,8 @@ var KODI_DEFAULT_WS_PORT = '9090';
 
 // Tiempos del botón inteligente (ms)
 var KODI_LAUNCH_PORT = '5000';       // puerto del servicio del PC que arranca Kodi
-var KODI_CHECK_TIMEOUT = 1000;       // espera máx. a que el PC conteste algo en el 9090 (solo si no contesta nada)
-var KODI_LAUNCH_TIMEOUT = 2000;      // espera máx. a la respuesta del lanzador (:5000)
+var KODI_CHECK_TIMEOUT = 1000;       // espera máx. a que el PC conteste algo en el 9090
+var KODI_VERIFY_DELAY = 1200;        // margen tras llamar al :5000 para que Kodi abra el :9090
 var KODI_FLASH_MS = 3000;            // duración del borde degradado
 var KODI_RELAUNCH_LOCK_MS = 5000;    // tras mandar la orden, no se repite durante este tiempo
 
@@ -156,8 +156,6 @@ function updateUI(data) {
     syncKodiPanelWidth();
 }
 
-// ... (resto de funciones de Kodi y Zoko sin cambios) ...
-
 function loadKodiConfig() {
     try {
         var raw = localStorage.getItem(KODI_STORAGE_KEY);
@@ -271,42 +269,52 @@ function setKodiBtnState(state) {
     }
 }
 
-// Comprueba si algo contesta en la URL del lanzador (puerto 5000).
-// - Con fetch en modo 'no-cors' basta con que el servidor responda (aunque no envíe
-//   cabeceras CORS) para dar el PC por encendido; solo falla si no hay conexión o el
-//   navegador bloquea la petición.
-// - Sin fetch usa XHR (ahí un servidor sin CORS se vería como fallo).
-// Llama exactamente a UNO de los dos callbacks.
-function pingLauncher(url, timeoutMs, onAnswer, onNoAnswer) {
+// Comprueba si el puerto WebSocket de Kodi (9090) acepta conexión ahora mismo.
+// Llama a onResult(true) solo si abre conexión (onopen); en otro caso onResult(false).
+function probeKodiWs(address, timeoutMs, onResult) {
     var finished = false;
+    var ws = null;
     var timer = setTimeout(function() {
-        if (finished) return;
-        finished = true;
-        onNoAnswer();
+        finish(false);
     }, timeoutMs);
 
-    function ok() {
+    function finish(isOpen) {
         if (finished) return;
         finished = true;
         clearTimeout(timer);
-        onAnswer();
-    }
-    function ko() {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timer);
-        onNoAnswer();
+        if (ws) { try { ws.close(); } catch (e) {} }
+        onResult(isOpen);
     }
 
-    if (window.fetch) {
-        window.fetch(url, { mode: 'no-cors', cache: 'no-store' }).then(ok, ko);
-    } else {
-        var xhr = new XMLHttpRequest();
-        xhr.open('GET', url, true);
-        xhr.onload = ok;
-        xhr.onerror = ko;
-        xhr.send();
+    try {
+        ws = new WebSocket('ws://' + address + '/jsonrpc');
+    } catch (e) {
+        finish(false);
+        return;
     }
+
+    ws.onopen = function() { finish(true); };
+    ws.onerror = function() { finish(false); };
+    ws.onclose = function() { finish(false); };
+}
+
+// Dispara el lanzador del PC en el puerto 5000 (HTTP + fallback WebSocket por si corre en https).
+function triggerKodiLauncher(ip) {
+    var url = 'http://' + ip + ':' + KODI_LAUNCH_PORT + '/';
+    if (window.fetch) {
+        window.fetch(url, { mode: 'no-cors', cache: 'no-store' }).catch(function() {});
+    } else {
+        try {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', url, true);
+            xhr.send();
+        } catch (e) {}
+    }
+
+    try {
+        var wsLaunch = new WebSocket('ws://' + ip + ':' + KODI_LAUNCH_PORT + '/');
+        setTimeout(function() { try { wsLaunch.close(); } catch (e) {} }, 1500);
+    } catch (e) {}
 }
 
 function checkKodiStatusAndOpen() {
@@ -319,64 +327,41 @@ function checkKodiStatusAndOpen() {
     kodiBusy = true;
 
     var address = cfg.ip + ':' + (cfg.port || KODI_DEFAULT_WS_PORT);
-    var decided = false;
-    var wsCheck = null;
-    var timeoutId = null;
 
-    // Se ejecuta UNA sola vez, con la primera señal que llegue.
-    //   kodiIsOpen : el puerto 9090 aceptó la conexión
-    //   pcAnswered : el PC contestó algo (aunque fuera rechazando la conexión)
-    function decide(kodiIsOpen, pcAnswered) {
-        if (decided) return;
-        decided = true;
-        clearTimeout(timeoutId);
-        if (wsCheck) { try { wsCheck.close(); } catch (e) {} }
-
+    // 1. Primera consulta al 9090: si Kodi ya está abierto, abre el mando directamente
+    probeKodiWs(address, KODI_CHECK_TIMEOUT, function(kodiIsOpen) {
         if (kodiIsOpen) {
             kodiBusy = false;
             window.location.href = 'http://' + cfg.ip + ':8080/';
-            // --- CÓDIGO ANTIGUO PARA ABRIR YATSE (COMENTADO POR SI SE QUIERE RESTAURAR) ---
-            // openYatseApp();
-        } else if (Date.now() < kodiLockUntil) {
-            // Ya se mandó la orden de arranque hace poco: no se repite
-            kodiBusy = false;
-        } else {
-            launchKodiOnPC(cfg.ip, pcAnswered);
+            return;
         }
-    }
 
-    try {
-        wsCheck = new WebSocket('ws://' + address + '/jsonrpc');
-    } catch (e) {
-        decide(false, false);
-        return;
-    }
-
-    wsCheck.onopen = function() { decide(true, true); };
-    // PC encendido y Kodi apagado: el PC rechaza la conexión al instante -> sin esperas
-    wsCheck.onerror = function() { decide(false, true); };
-    wsCheck.onclose = function() { decide(false, true); };
-    // PC apagado (o firewall que descarta paquetes): no llega ninguna señal, solo queda el tiempo
-    timeoutId = setTimeout(function() { decide(false, false); }, KODI_CHECK_TIMEOUT);
-}
-
-// Solo activa el reborde degradado ('launching') si el puerto 5000 responde dentro del plazo;
-// si no responde (o el navegador bloquea la conexión, incluso desde https), pasa a 'pc-off'.
-function launchKodiOnPC(ip, pcAnswered) {
-    console.log('Kodi está apagado. Comprobando lanzador en el PC...');
-    kodiLockUntil = Date.now() + KODI_RELAUNCH_LOCK_MS;
-
-    pingLauncher('http://' + ip + ':' + KODI_LAUNCH_PORT + '/', KODI_LAUNCH_TIMEOUT,
-        function() { // el lanzador (5000) contestó: activar reborde degradado
+        if (Date.now() < kodiLockUntil) {
             kodiBusy = false;
-            setKodiBtnState('launching');
-        },
-        function() { // el lanzador (5000) no contestó o no pudo alcanzarse: pasar a pc-off
-            kodiBusy = false;
-            kodiLockUntil = 0;
-            setKodiBtnState('pc-off');
+            return;
         }
-    );
+
+        // 2. Kodi estaba cerrado: mandamos orden al puerto 5000
+        console.log('Kodi está apagado. Enviando orden al puerto ' + KODI_LAUNCH_PORT + '...');
+        kodiLockUntil = Date.now() + KODI_RELAUNCH_LOCK_MS;
+        triggerKodiLauncher(cfg.ip);
+
+        // 3. Esperamos un instante a que Kodi arranque y volvemos a comprobar el 9090
+        setTimeout(function() {
+            probeKodiWs(address, KODI_CHECK_TIMEOUT, function(kodiStarted) {
+                kodiBusy = false;
+                if (kodiStarted) {
+                    // 9090 NO -> 5000 SÍ -> 9090 SÍ: activamos borde degradado y abrimos mando
+                    setKodiBtnState('launching');
+                    window.location.href = 'http://' + cfg.ip + ':8080/';
+                } else {
+                    // Doble negativo (9090 NO y 5000 NO): PC apagado -> modo gris
+                    kodiLockUntil = 0;
+                    setKodiBtnState('pc-off');
+                }
+            });
+        }, KODI_VERIFY_DELAY);
+    });
 }
 
 function closeKodiSetup() {
