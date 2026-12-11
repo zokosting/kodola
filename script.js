@@ -753,6 +753,7 @@ let ytHistory = [];
 
 document.getElementById('btn-youtube').addEventListener('click', () => {
     ytOverlay.classList.remove('hidden');
+    ytOverlay.classList.remove('yt-submenu');
     ytHistory = [];
     loadYoutube('plugin://plugin.video.youtube/', 'YouTube');
 });
@@ -777,7 +778,13 @@ async function loadYoutube(path, title) {
         ytHistory.push({ path: path, title: title });
     }
 
-    if (ytHistory.length > 1) { ytBack.classList.remove('hidden'); } else { ytBack.classList.add('hidden'); }
+    const isSubmenu = ytHistory.length > 1;
+    ytOverlay.classList.toggle('yt-submenu', isSubmenu);
+    if (isSubmenu) {
+        ytBack.classList.remove('hidden');
+    } else {
+        ytBack.classList.add('hidden');
+    }
 
     const result = await sendKodiCommand('Files.GetDirectory', {
         directory: path,
@@ -790,12 +797,12 @@ async function loadYoutube(path, title) {
         result.files.forEach(item => {
             const btn = document.createElement('button');
             btn.className = 'channel-btn';
-            
+
             const imgUrl = getKodiImageUrl(item.thumbnail);
             let imgHtml = imgUrl ? `<img src="${imgUrl}" loading="lazy" onerror="this.style.display='none'">` : '';
             let cleanTitle = cleanLabel(item.label);
             btn.innerHTML = `${imgHtml} <span>${cleanTitle}</span>`;
-            
+
             btn.onclick = () => {
                 if (cleanTitle.toLowerCase().includes('nueva búsqueda') || cleanTitle.toLowerCase().includes('new search')) {
                     loadYoutube(item.file, item.label);
