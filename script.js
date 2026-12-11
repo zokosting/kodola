@@ -10,8 +10,8 @@ var KODI_DEFAULT_WS_PORT = '9090';
 
 // Tiempos del botón inteligente (ms)
 var KODI_LAUNCH_PORT = '5000';       // puerto del servicio del PC que arranca Kodi
-var KODI_CHECK_TIMEOUT = 1000;       // espera máx. a que el PC conteste algo en el 9090
-var KODI_VERIFY_DELAY = 1200;        // margen tras llamar al :5000 para que Kodi abra el :9090
+var KODI_CHECK_TIMEOUT = 750;        // espera máx a que el PC conteste algo en el 9090
+var KODI_VERIFY_DELAY = 4000;        // margen >2s tras llamar al 5000 para que Kodi abra el 9090
 var KODI_FLASH_MS = 3000;            // duración del borde degradado
 var KODI_RELAUNCH_LOCK_MS = 5000;    // tras mandar la orden, no se repite durante este tiempo
 
@@ -19,6 +19,7 @@ var KODI_RELAUNCH_LOCK_MS = 5000;    // tras mandar la orden, no se repite duran
 var kodiBusy = false;
 var kodiLockUntil = 0;
 var kodiFlashTimer = null;
+var kodiFlashUntil = 0;
 
 function getLocationByIP() {
     var xhrGeo = new XMLHttpRequest();
@@ -248,10 +249,10 @@ function openYatseApp() {
 
 // ---------------------------------------------------------------------------
 // Botón inteligente: estados visuales
-//   'normal'    -> borde fino y flecha azul
+//   'normal'    -> borde fino y flecha azul, efecto pulsado
 //   'launching' -> borde grueso con degradado (arrancando Kodi en el PC)
-//   'pc-off'    -> sin borde y flecha gris (el PC no contesta)
-// Solo uno de los estados está activo a la vez.
+//   'pc-off'    -> sin borde y flecha gris (el PC está apagado)
+// Solo uno de los estados está activo a la vez
 // ---------------------------------------------------------------------------
 function setKodiBtnState(state) {
     var btn = document.getElementById('btn-yatse-open-app');
@@ -260,12 +261,29 @@ function setKodiBtnState(state) {
     btn.classList.remove('kodi-btn-flash');
     btn.classList.remove('kodi-btn-pc-off');
     if (state === 'launching') {
+        kodiFlashUntil = Date.now() + KODI_FLASH_MS;
         btn.classList.add('kodi-btn-flash');
         kodiFlashTimer = setTimeout(function() {
+            kodiFlashUntil = 0;
             btn.classList.remove('kodi-btn-flash');
         }, KODI_FLASH_MS);
-    } else if (state === 'pc-off') {
-        btn.classList.add('kodi-btn-pc-off');
+    } else {
+        kodiFlashUntil = 0;
+        if (state === 'pc-off') {
+            btn.classList.add('kodi-btn-pc-off');
+        }
+    }
+}
+
+function openKodiRemote(ip) {
+    var url = 'http://' + ip + ':8080/';
+    var waitMs = Math.max(0, kodiFlashUntil - Date.now());
+    if (waitMs > 0) {
+        setTimeout(function() {
+            window.location.href = url;
+        }, waitMs);
+    } else {
+        window.location.href = url;
     }
 }
 
@@ -332,7 +350,7 @@ function checkKodiStatusAndOpen() {
     probeKodiWs(address, KODI_CHECK_TIMEOUT, function(kodiIsOpen) {
         if (kodiIsOpen) {
             kodiBusy = false;
-            window.location.href = 'http://' + cfg.ip + ':8080/';
+            openKodiRemote(cfg.ip);
             return;
         }
 
@@ -353,7 +371,7 @@ function checkKodiStatusAndOpen() {
                 if (kodiStarted) {
                     // 9090 NO -> 5000 SÍ -> 9090 SÍ: activamos borde degradado y abrimos mando
                     setKodiBtnState('launching');
-                    window.location.href = 'http://' + cfg.ip + ':8080/';
+                    openKodiRemote(cfg.ip);
                 } else {
                     // Doble negativo (9090 NO y 5000 NO): PC apagado -> modo gris
                     kodiLockUntil = 0;
