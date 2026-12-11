@@ -273,7 +273,8 @@ function setKodiBtnState(state) {
 
 // Comprueba si algo contesta en la URL del lanzador (puerto 5000).
 // - Con fetch en modo 'no-cors' basta con que el servidor responda (aunque no envíe
-//   cabeceras CORS) para dar el PC por encendido; solo falla si no hay conexión.
+//   cabeceras CORS) para dar el PC por encendido; solo falla si no hay conexión o el
+//   navegador bloquea la petición.
 // - Sin fetch usa XHR (ahí un servidor sin CORS se vería como fallo).
 // Llama exactamente a UNO de los dos callbacks.
 function pingLauncher(url, timeoutMs, onAnswer, onNoAnswer) {
@@ -359,34 +360,18 @@ function checkKodiStatusAndOpen() {
     timeoutId = setTimeout(function() { decide(false, false); }, KODI_CHECK_TIMEOUT);
 }
 
-// pcAnswered = true  -> el PC ya contestó (rechazó el 9090): borde degradado inmediato
-// pcAnswered = false -> no sabemos nada aún: el estado lo decide la respuesta del :5000
+// Solo activa el reborde degradado ('launching') si el puerto 5000 responde dentro del plazo;
+// si no responde (o el navegador bloquea la conexión, incluso desde https), pasa a 'pc-off'.
 function launchKodiOnPC(ip, pcAnswered) {
-    console.log('Kodi está apagado. Activando en el PC...');
+    console.log('Kodi está apagado. Comprobando lanzador en el PC...');
     kodiLockUntil = Date.now() + KODI_RELAUNCH_LOCK_MS;
 
-    if (location.protocol === 'https:') {
-        // Desde https el navegador bloquea las peticiones http (contenido mixto): no se puede
-        // saber si el PC contesta. Solo se manda la orden y se muestra el borde.
-        setKodiBtnState('launching');
-        try {
-            var wsLaunch = new WebSocket('ws://' + ip + ':' + KODI_LAUNCH_PORT + '/');
-            setTimeout(function() { try { wsLaunch.close(); } catch (e) {} }, 3000);
-        } catch (e) {
-            console.error('No se pudo lanzar Kodi en el PC:', e);
-        }
-        kodiBusy = false;
-        return;
-    }
-
-    if (pcAnswered) setKodiBtnState('launching');
-
     pingLauncher('http://' + ip + ':' + KODI_LAUNCH_PORT + '/', KODI_LAUNCH_TIMEOUT,
-        function() { // el lanzador contestó: el PC está encendido
+        function() { // el lanzador (5000) contestó: activar reborde degradado
             kodiBusy = false;
-            if (!pcAnswered) setKodiBtnState('launching');
+            setKodiBtnState('launching');
         },
-        function() { // el lanzador no contesta: PC apagado, en el momento
+        function() { // el lanzador (5000) no contestó o no pudo alcanzarse: pasar a pc-off
             kodiBusy = false;
             kodiLockUntil = 0;
             setKodiBtnState('pc-off');
