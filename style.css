@@ -66,7 +66,7 @@ html, body {
     color: rgba(255, 255, 255, 0.92);
     font-size: 2.9vmin;
     font-weight: normal;
-    line-height: 1.25;
+    line-height: 1.05;
     margin-bottom: 0.8vmin;
     margin-top: 1vmin;
 }
@@ -296,7 +296,6 @@ html, body {
     margin-bottom: 2vmin;
 }
 
-/* Botón Atrás de YouTube en submenús: mismo estilo y posición en línea que cerrar, a la izquierda */
 #yt-overlay.yt-submenu #yt-back {
     position: absolute;
     left: 0;
@@ -318,6 +317,7 @@ html, body {
     padding: 0;
     margin-bottom: 0;
     z-index: 10;
+    padding-bottom: 9px;
 }
 
 #yt-overlay.yt-submenu #yt-back:active {
@@ -330,9 +330,10 @@ html, body {
     display: none;
 }
 
-/* Separar el título cuando el botón Atrás flota a la izquierda */
+/* Alinear el título a la derecha cuando el botón Atrás flota a la izquierda */
 #yt-overlay.yt-submenu .overlay-header #yt-title {
-    padding-left: 13vmin;
+    margin-left: auto;
+    padding-right: 2vmin;
 }
 
 #close-tv, #close-yt, #close-local {
