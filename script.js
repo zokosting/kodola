@@ -2,6 +2,7 @@
 // CONFIGURACIÓN
 // ================================
 const CONFIG_KEY = 'kodola_config';
+const KODOLA_HOME_URL = 'https://zokosting.github.io/kodola/';
 let KODI_CONFIG = null;
 let KODI_URL = '';
 let KODI_IMG_URL = '';
@@ -15,6 +16,7 @@ function loadStoredConfig() {
 }
 
 function applyConfig(cfg) {
+    cfg.LIMIT_MIN = parseInt(cfg.LIMIT_MIN, 10) || 0;
     KODI_CONFIG = cfg;
     KODI_URL = `http://${cfg.IP}:${cfg.PORT}/jsonrpc`;
     KODI_IMG_URL = `http://${cfg.IP}:${cfg.PORT}/image/`;
@@ -30,7 +32,7 @@ function defaultConfig() {
     const host = window.location.hostname || '';
     const port = window.location.port || '8080';
     const autoHost = (proto === 'http:' || proto === 'https:') && host ? host : '';
-    return { IP: autoHost, PORT: port, LOCAL_PATH: '' };
+    return { IP: autoHost, PORT: port, LOCAL_PATH: '', LIMIT_MIN: 0 };
 }
 
 function getLocalPath() {
@@ -80,8 +82,8 @@ const POSTER_CACHE_KEY = 'kodi_movie_posters';
 let posterCache = {};
 try { posterCache = JSON.parse(localStorage.getItem(POSTER_CACHE_KEY)) || {}; } catch (e) {}
 let posterSaveTimer = null;
-let posterRouteFirst = 0;      // última ruta que funcionó: se prueba primero
-let posterGeneration = 0;      // cambia al abrir otra carpeta: cancela búsquedas pendientes
+let posterRouteFirst = 0;
+let posterGeneration = 0;
 let posterActive = 0;
 const posterQueue = [];
 
@@ -98,7 +100,7 @@ function cleanMovieTitle(title) {
                 .replace(/\[.*?\]/g, '')
                 .replace(/(1080p|720p|4k|bluray|bdrip|dvdrip|hdtv|web-dl)/gi, '')
                 .replace(/_/g, ' ')
-                .replace(/([a-z])([A-Z])/g, '$1 $2')   // "AntBully" -> "Ant Bully"
+                .replace(/([a-z])([A-Z])/g, '$1 $2')
                 .trim();
 }
 
@@ -136,8 +138,8 @@ async function getMoviePoster(title) {
 
     const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(key)}&entity=movie&limit=1`;
     const routes = [
-        u => u,                                                                   // directa
-        u => RADIO_PROXY ? `${RADIO_PROXY}?url=${encodeURIComponent(u)}` : null,  // tu proxy
+        u => u,
+        u => RADIO_PROXY ? `${RADIO_PROXY}?url=${encodeURIComponent(u)}` : null,
         u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
         u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
         u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
@@ -159,7 +161,7 @@ async function getMoviePoster(title) {
                 savePosterCache();
                 return smallPoster(posterCache[key]);
             }
-            posterCache[key] = '';      // iTunes respondió: no hay póster (no se repite la búsqueda)
+            posterCache[key] = '';
             savePosterCache();
             return null;
         } catch (e) { /* siguiente ruta */ }
@@ -170,10 +172,6 @@ async function getMoviePoster(title) {
 // =========================================
 // METADATOS EN VIVO DE RADIOS (emisora.org.es)
 // =========================================
-// Pon aquí la URL de tu proxy propio (ver worker.js), p. ej.:
-//   'https://kodola-proxy.TU-USUARIO.workers.dev/'
-// Si se deja vacío se usan proxies públicos, que son poco fiables
-// (cachean respuestas, bloquean la API y fallan a menudo).
 const RADIO_PROXY = 'https://black-scene-6916.felipemunyoz.workers.dev/';
 
 const EMISORA_STATIONS = {
@@ -189,21 +187,18 @@ const EMISORA_STATIONS = {
 
 const RADIO_META_TTL = 20000;
 let radioMetaCache = { key: '', text: '', ts: 0 };
-let radioMetaInflight = null; // { key, promise }: evita peticiones solapadas
+let radioMetaInflight = null;
 
 function normalizeStationName(name) {
-    // Sin String.normalize (no existe en Firefox para Android antiguo)
     const map = { 'á':'a','à':'a','ä':'a','â':'a','é':'e','è':'e','ë':'e','ê':'e',
                   'í':'i','ì':'i','ï':'i','î':'i','ó':'o','ò':'o','ö':'o','ô':'o',
                   'ú':'u','ù':'u','ü':'u','û':'u','ñ':'n','ç':'c' };
     return name.toLowerCase().replace(/[áàäâéèëêíìïîóòöôúùüûñç]/g, c => map[c] || c).trim();
 }
 
-// Devuelve la lista de URLs a probar (proxy propio primero; públicos con cache-buster)
 function radioProxyUrls(target) {
     const sep = target.indexOf('?') !== -1 ? '&' : '?';
-    const bust = `${target}${sep}_=${Date.now()}`; // las cachés (proxy u origen) usan la URL como clave
-    // Con proxy propio no se usan los públicos (están caídos y solo añaden esperas de 6 s cada uno)
+    const bust = `${target}${sep}_=${Date.now()}`;
     if (RADIO_PROXY) return [`${RADIO_PROXY}?url=${encodeURIComponent(bust)}`];
     const list = [];
     list.push(`https://api.allorigins.win/raw?url=${encodeURIComponent(bust)}`);
@@ -223,7 +218,6 @@ async function fetchViaProxies(target) {
     return null;
 }
 
-// Busca de forma tolerante { título, artista } en cualquier JSON
 function findTrackInJson(node, depth = 0) {
     if (!node || typeof node !== 'object' || depth > 6) return null;
     if (!Array.isArray(node)) {
@@ -233,7 +227,6 @@ function findTrackInJson(node, depth = 0) {
         if (tKey && aKey && node[tKey].trim()) {
             return { title: node[tKey].trim(), artist: node[aKey].trim() };
         }
-        // prioridad a las claves que suenan a "ahora mismo"
         const pref = keys.filter(k => /current|now|live|playing/i.test(k));
         for (const k of pref.concat(keys.filter(k => pref.indexOf(k) === -1))) {
             const r = findTrackInJson(node[k], depth + 1);
@@ -241,7 +234,7 @@ function findTrackInJson(node, depth = 0) {
         }
         return null;
     }
-    for (const item of node) { // en las listas, el primero es el más reciente
+    for (const item of node) {
         const r = findTrackInJson(item, depth + 1);
         if (r) return r;
     }
@@ -253,15 +246,13 @@ function formatTrack(t) {
     return t.artist ? `${t.artist} — ${t.title}` : t.title;
 }
 
-// Extrae la canción de la página HTML (fila marcada "En vivo")
 function findTrackInHtml(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
 
-    // Bloque de la canción actual: .playlist__item--current (confirmado en la web)
     const cur = doc.querySelector('.playlist__item--current, [data-playlist-current-song]');
     const meta = (cur && cur.querySelector('.playlist__metadata')) || doc.querySelector('.playlist__metadata');
     if (!meta && cur && cur.getAttribute('title')) {
-        const m = cur.getAttribute('title').split(' - '); // "Artista - Canción"
+        const m = cur.getAttribute('title').split(' - ');
         if (m.length >= 2) return `${m[0].trim()} — ${m.slice(1).join(' - ').trim()}`;
     }
     if (meta) {
@@ -271,7 +262,6 @@ function findTrackInHtml(html) {
         if (t) return t;
     }
 
-    // Plan B: localizar el "En vivo" y subir hasta una fila con título y artista
     const live = Array.from(doc.querySelectorAll('body *')).find(el =>
         el.children.length === 0 && /^\s*en vivo\s*$/i.test(el.textContent));
     if (live) {
@@ -287,14 +277,13 @@ function findTrackInHtml(html) {
 
 let radioDebugInfo = '';
 const SCRIPT_VERSION = 'v3';
-const RADIO_DEBUG = /debug/.test(window.location.search); // abre la app con ?debug para ver el estado en pantalla
+const RADIO_DEBUG = /debug/.test(window.location.search);
 
 async function fetchRadioMetadata(stationName) {
     const st = EMISORA_STATIONS[normalizeStationName(stationName)];
     if (!st) { radioDebugInfo = 'emisora no configurada'; return null; }
     radioDebugInfo = '';
 
-    // 1. API de instant.audio (la que actualiza la web en vivo)
     const apiText = await fetchViaProxies(`https://api.instant.audio/data/streams/${st.id}/${st.slug}`);
     if (apiText) {
         try {
@@ -306,7 +295,6 @@ async function fetchRadioMetadata(stationName) {
         radioDebugInfo = 'API sin respuesta';
     }
 
-    // 2. Respaldo: la página HTML (puede estar en caché y mostrar una canción antigua)
     const html = await fetchViaProxies(`https://emisora.org.es/${st.slug}/`);
     if (html) {
         try {
@@ -326,7 +314,6 @@ async function getRadioMetadata(stationName) {
     if (radioMetaCache.key === key && (now - radioMetaCache.ts) < RADIO_META_TTL) {
         return radioMetaCache.text || null;
     }
-    // Si ya hay una petición en curso para esta emisora, esperar a esa
     if (radioMetaInflight && radioMetaInflight.key === key) return radioMetaInflight.promise;
 
     const done = () => { if (radioMetaInflight && radioMetaInflight.promise === promise) radioMetaInflight = null; };
@@ -344,7 +331,6 @@ async function getRadioMetadata(stationName) {
     return promise;
 }
 
-// Para depurar desde la consola del navegador: await debugRadio('Radio 3')
 window.debugRadio = async function (name) {
     const st = EMISORA_STATIONS[normalizeStationName(name)];
     if (!st) return console.log('Emisora no configurada');
@@ -458,7 +444,6 @@ async function updateMediaTitle() {
                 title = cleanLabel(title);
                 desc = cleanLabel(desc);
 
-                // Evita parpadeo: mientras se refresca, se mantiene la última canción de la radio
                 let shownDesc = desc;
                 if (item.type === 'channel' && !desc && radioMetaCache.text &&
                     radioMetaCache.key === normalizeStationName(item.label || item.channelname || item.title || '')) {
@@ -470,12 +455,10 @@ async function updateMediaTitle() {
                 setMediaText(title, shownDesc);
                 setActiveSection(item);
 
-                // Si es canal y no tiene EPG, buscamos metadatos en la radio
                 if (item.type === 'channel' && !desc) {
                     const key = item.id + '|' + title;
                     const stationLabel = item.label || item.channelname || item.title || '';
                     const showRadio = () => getRadioMetadata(stationLabel).then(radio => {
-                        // Solo se aplica si seguimos en el mismo canal
                         if (mediaTitleEl.textContent !== title) return;
                         if (radio) setMediaText(title, cleanLabel(radio));
                         else if (RADIO_DEBUG) setMediaText(title, '[' + SCRIPT_VERSION + ' radio: ' + radioDebugInfo + ']');
@@ -616,7 +599,7 @@ document.querySelectorAll('button[data-action]').forEach(button => {
 });
 
 // =========================================
-// BOTÓN POWER (Configuración 0.8s, Click normal apaga)
+// BOTÓN POWER (Configuración 0.8s, Click normal apaga y vuelve a la web)
 // =========================================
 const powerBtn = document.querySelector('button[data-action="Power"]');
 const POWER_HOLD_MS = 800;
@@ -648,6 +631,10 @@ powerBtn.addEventListener('contextmenu', e => e.preventDefault());
 powerBtn.addEventListener('click', () => {
     if (powerHeld) return;
     sendKodiCommand('System.Shutdown');
+    // Volver a la web que abrió el mando tras apagar Kodi
+    setTimeout(() => {
+        window.location.href = KODOLA_HOME_URL;
+    }, 1200);
 });
 
 // =========================================
@@ -895,7 +882,7 @@ localBack.addEventListener('click', () => {
 });
 
 async function loadLocalFiles(path, title) {
-    posterGeneration++;   // cancela búsquedas de póster de la carpeta anterior
+    posterGeneration++;
     localTitle.innerText = cleanLabel(title);
     localItems.innerHTML = '<span style="color:white;">Cargando...</span>';
 
@@ -915,7 +902,6 @@ async function loadLocalFiles(path, title) {
         return;
     }
 
-    // GIF transparente de 1x1: el recuadro se ve con el fondo oscuro del CSS
     const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
     localItems.innerHTML = '';
@@ -941,15 +927,13 @@ async function loadLocalFiles(path, title) {
 
             const fromItunes = () => {
                 const cached = getCachedPoster(cleanTitle);
-                if (cached) imgEl.src = cached;               // instantáneo
+                if (cached) imgEl.src = cached;
                 else queuePoster(cleanTitle).then(applyPoster);
             };
 
-            // Póster real de la biblioteca de Kodi; se descartan los fotogramas image://video@...
             const art = item.art || {};
             let rawThumb = art.poster || item.thumbnail || '';
             if (/^image:\/\/video@/i.test(rawThumb)) rawThumb = '';
-            // TMDB "original" pesa mucho: se pide la versión w185
             rawThumb = rawThumb.replace(/(\/t\/p\/|%2ft%2fp%2f)original/i, '$1w185');
             const kodiThumb = getKodiImageUrl(rawThumb);
 
@@ -1011,12 +995,69 @@ document.addEventListener('click', (e) => {
 });
 
 // =========================================
+// MODO PEQUES: LÍMITE DE USO DIARIO
+// =========================================
+const KIDS_LIMIT_START_KEY = 'kodola_kids_limit_start';
+const KIDS_LIMIT_DAY_KEY = 'kodola_kids_limit_day';
+let kidsTimerInterval = null;
+
+function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+
+function resetKidsTimerStart() {
+    try {
+        localStorage.removeItem(KIDS_LIMIT_START_KEY);
+        localStorage.removeItem(KIDS_LIMIT_DAY_KEY);
+    } catch (e) {}
+}
+
+function startKidsTimerIfNeeded() {
+    if (kidsTimerInterval) { clearInterval(kidsTimerInterval); kidsTimerInterval = null; }
+    if (!KODI_CONFIG) return;
+    const limitMin = parseInt(KODI_CONFIG.LIMIT_MIN, 10) || 0;
+    if (limitMin <= 0) return;
+
+    let day, start;
+    try {
+        day = localStorage.getItem(KIDS_LIMIT_DAY_KEY);
+        start = parseInt(localStorage.getItem(KIDS_LIMIT_START_KEY), 10);
+    } catch (e) {}
+    const today = todayStr();
+    if (day !== today || !start || isNaN(start)) {
+        start = Date.now();
+        try {
+            localStorage.setItem(KIDS_LIMIT_DAY_KEY, today);
+            localStorage.setItem(KIDS_LIMIT_START_KEY, String(start));
+        } catch (e) {}
+    }
+
+    const check = () => {
+        if (!KODI_CONFIG) return;
+        const lim = parseInt(KODI_CONFIG.LIMIT_MIN, 10) || 0;
+        if (lim <= 0) { clearInterval(kidsTimerInterval); kidsTimerInterval = null; return; }
+        const elapsed = Date.now() - start;
+        if (elapsed >= lim * 60000) {
+            clearInterval(kidsTimerInterval);
+            kidsTimerInterval = null;
+            // Application.Quit cierra Kodi sin apagar el PC
+            sendKodiCommand('Application.Quit');
+            setTimeout(() => { window.location.href = KODOLA_HOME_URL; }, 1500);
+        }
+    };
+    check();
+    kidsTimerInterval = setInterval(check, 5000);
+}
+
+// =========================================
 // CONFIGURACIÓN INICIAL / RE-APERTURA
 // =========================================
 const setupOverlay = document.getElementById('setup-overlay');
 const setupIp = document.getElementById('setup-ip');
 const setupPort = document.getElementById('setup-port');
 const setupPath = document.getElementById('setup-path');
+const setupLimit = document.getElementById('setup-limit');
 const setupCancel = document.getElementById('setup-cancel');
 const setupSave = document.getElementById('setup-save');
 
@@ -1025,6 +1066,7 @@ function openSetup() {
     setupIp.value = cfg.IP || '';
     setupPort.value = cfg.PORT || '8080';
     setupPath.value = cfg.LOCAL_PATH || '';
+    setupLimit.value = cfg.LIMIT_MIN || '';
     setupCancel.classList.toggle('hidden', !KODI_CONFIG);
     setupOverlay.classList.remove('hidden');
 }
@@ -1037,27 +1079,31 @@ setupSave.addEventListener('click', () => {
     const ip = setupIp.value.trim();
     const port = setupPort.value.trim() || '8080';
     const path = setupPath.value.trim();
+    const limitVal = parseInt(setupLimit.value, 10);
     if (!ip) {
         alert('Introduce la IP o nombre de Kodi.');
         return;
     }
-    persistConfig({ IP: ip, PORT: port, LOCAL_PATH: path });
+    persistConfig({ IP: ip, PORT: port, LOCAL_PATH: path, LIMIT_MIN: isNaN(limitVal) ? 0 : limitVal });
+    resetKidsTimerStart();
     closeSetup();
     updateMediaTitle();
     refreshGuiState();
+    startKidsTimerIfNeeded();
 });
 
 setupCancel.addEventListener('click', closeSetup);
 
 if (!KODI_CONFIG) {
     openSetup();
+} else {
+    startKidsTimerIfNeeded();
 }
 
 // =========================================
 // FORZAR PANTALLA COMPLETA AL CARGAR
 // =========================================
 window.addEventListener('load', () => {
-    // Pequeño retraso de 100ms para asegurar que el DOM está listo
     setTimeout(() => {
         const doc = document;
         const el = document.documentElement;
