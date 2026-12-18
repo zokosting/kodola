@@ -103,6 +103,7 @@ html, body {
 
 /* --- BOTONES DE SECCIONES --- */
 .action-buttons {
+    position: relative; /* <- necesario para el botón transparente */
     display: flex;
     justify-content: space-between;
     width: 100%;
@@ -145,6 +146,33 @@ html, body {
 
 .btn-action:active {
     transform: scale(0.95);
+}
+
+/* --- BOTÓN TRANSPARENTE (junto a Películas): ejecuta el addon del PC --- */
+.btn-tv-addon {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -16vmin;   /* coloca el borde izquierdo pegado al borde derecho del contenedor */
+    width: 16vmin;
+    background-color: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    z-index: 20;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.btn-tv-addon:active {
+    background-color: rgba(255, 255, 255, 0.15);
+    border-radius: 2vmin;
+}
+
+@media (orientation: portrait) {
+    .btn-tv-addon {
+        right: -9vmin;
+        width: 9vmin;
+    }
 }
 
 /* --- CUADRÍCULAS --- */
@@ -274,12 +302,11 @@ html, body {
     padding-bottom: 2vh;
 }
 
-/* Línea extendida hasta el borde derecho */
 .overlay-header::after {
     content: '';
     position: absolute;
     left: 0;
-    right: -4vw; /* Compensa el padding del contenedor */
+    right: -4vw;
     bottom: 0;
     height: 2px;
     background-color: #333;
@@ -326,12 +353,10 @@ html, body {
     filter: brightness(0.8);
 }
 
-/* Ocultar botón Cerrar solo dentro de submenús de YouTube */
 #yt-overlay.yt-submenu #close-yt {
     display: none;
 }
 
-/* Alinear el título a la derecha cuando el botón Atrás flota a la izquierda */
 #yt-overlay.yt-submenu .overlay-header #yt-title {
     margin-left: auto;
     padding-right: 2vmin;
@@ -628,6 +653,7 @@ html, body {
     }
 
     .action-buttons {
+        position: relative; /* <- necesario para el botón transparente */
         grid-column: 2;
         grid-row: 2;
         align-self: start;

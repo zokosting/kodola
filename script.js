@@ -4,7 +4,7 @@
 const CONFIG_KEY = 'kodola_config';
 const KODOLA_HOME_URL = 'https://zokosting.github.io/kodola/';
 
-// ID del addon de Kodi que ejecuta el .bat al mantener pulsado el botón TV
+// ID del addon de Kodi que ejecuta el .bat en el PC
 const TV_ADDON_ID = 'script.PodcastRepublic.CyrilleMiLorin';
 
 let KODI_CONFIG = null;
@@ -604,7 +604,6 @@ refreshGuiState();
 // BOTONES DEL MANDO
 // =========================================
 let okLongPressHandler = null;
-let tvLongPressHandler = null;
 
 async function goNext() {
     const pid = activePlayerId !== null ? activePlayerId : 1;
@@ -667,8 +666,13 @@ document.querySelectorAll('button[data-action]').forEach(button => {
 // Mantener pulsado OK: abrir configuración
 okLongPressHandler = setupLongPress(document.querySelector('.btn-ok'), 800, openSetup);
 
-// Mantener pulsado TV: ejecutar el addon que lanza el .bat
-tvLongPressHandler = setupLongPress(document.getElementById('btn-livetv'), 800, runTvBat);
+// =========================================
+// BOTÓN TRANSPARENTE (junto a Películas): ejecutar addon del PC
+// =========================================
+const btnTvAddon = document.getElementById('btn-tv-addon');
+if (btnTvAddon) {
+    btnTvAddon.addEventListener('click', runTvBat);
+}
 
 // =========================================
 // BOTÓN POWER (Click: apagar y volver a la web)
@@ -715,7 +719,6 @@ const tvGroups = document.getElementById('tv-groups');
 const tvChannels = document.getElementById('tv-channels');
 
 document.getElementById('btn-livetv').addEventListener('click', () => {
-    if (tvLongPressHandler && tvLongPressHandler.isLongPressed()) return;
     tvOverlay.classList.remove('hidden');
     loadChannelGroups();
 });
