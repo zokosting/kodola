@@ -5,7 +5,7 @@ const CONFIG_KEY = 'kodola_config';
 const KODOLA_HOME_URL = 'https://zokosting.github.io/kodola/';
 
 // ID del addon de Kodi que ejecuta el .bat en el PC
-const TV_ADDON_ID = 'script.PodcastRepublic.CyrilleMiLorin';
+const TV_ADDON_ID = 'script.PodcastRepublic.Jazzaldia';
 
 let KODI_CONFIG = null;
 let KODI_URL = '';
