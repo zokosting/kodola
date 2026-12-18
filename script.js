@@ -3,6 +3,10 @@
 // ================================
 const CONFIG_KEY = 'kodola_config';
 const KODOLA_HOME_URL = 'https://zokosting.github.io/kodola/';
+
+// ID del addon de Kodi que ejecuta el .bat al mantener pulsado el botón TV
+const TV_ADDON_ID = 'script.PodcastRepublic.CyrilleMiLorin';
+
 let KODI_CONFIG = null;
 let KODI_URL = '';
 let KODI_IMG_URL = '';
@@ -50,6 +54,37 @@ function fetchWithTimeout(url, ms) {
         fetch(url),
         new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
     ]);
+}
+
+// Helper para pulsaciones largas (touch + ratón), con anti-click fantasma
+function setupLongPress(button, holdMs, onLongPress) {
+    let timer = null;
+    let longPressed = false;
+    let lastTouch = 0;
+
+    function start() {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            longPressed = true;
+            if (navigator.vibrate) navigator.vibrate(50);
+            onLongPress();
+        }, holdMs);
+    }
+
+    function end() {
+        clearTimeout(timer);
+        if (longPressed) setTimeout(() => { longPressed = false; }, 500);
+    }
+
+    button.addEventListener('touchstart', () => { lastTouch = Date.now(); start(); }, { passive: true });
+    button.addEventListener('touchend', () => { lastTouch = Date.now(); end(); });
+    button.addEventListener('touchcancel', end);
+    button.addEventListener('mousedown', () => { if (Date.now() - lastTouch > 800) start(); });
+    button.addEventListener('mouseup', end);
+    button.addEventListener('mouseleave', end);
+    button.addEventListener('contextmenu', e => e.preventDefault());
+
+    return { isLongPressed: () => longPressed };
 }
 
 function cleanLabel(text) {
@@ -359,9 +394,14 @@ async function sendKodiCommand(method, params = {}, returnData = false) {
             body: JSON.stringify({ jsonrpc: '2.0', method: method, params: params, id: 1 })
         });
         const data = await response.json();
-        if (data.error) return null;
+        if (data.error) {
+            console.warn('Kodi RPC error:', method, data.error);
+            return null;
+        }
         if (returnData) return data.result;
-    } catch (error) {}
+    } catch (error) {
+        console.error('Error de red:', error);
+    }
     return null;
 }
 
@@ -373,6 +413,12 @@ async function kodiRpc(method, params, id) {
         body: JSON.stringify({ jsonrpc: '2.0', method: method, params: params, id: id })
     });
     return response.json();
+}
+
+// Ejecuta el addon de Kodi que a su vez lanza el .bat en el PC
+function runTvBat() {
+    if (!TV_ADDON_ID) return;
+    sendKodiCommand('Addons.ExecuteAddon', { addonid: TV_ADDON_ID, wait: false });
 }
 
 // =========================================
@@ -421,7 +467,7 @@ async function updateMediaTitle() {
 
             const dataItem = await kodiRpc('Player.GetItem', {
                 playerid: playerId,
-                properties: ['title', 'showtitle', 'plot', 'plotoutline', 'tagline', 'file']
+                properties: ['title', 'showtitle', 'plot', 'plotoutline', 'tagline', 'file', 'artist']
             }, 3);
 
             if (dataItem.result && dataItem.result.item) {
@@ -439,6 +485,15 @@ async function updateMediaTitle() {
                     title = item.title || item.label || "Reproduciendo";
                     if (item.showtitle) title = item.showtitle + " - " + title;
                     desc = item.plot || item.plotoutline || item.tagline || '';
+
+                    // Si es una canción (audio), mostrar artista en la descripción
+                    if (!desc && (item.type === 'song' || activePlayerType === 'audio')) {
+                        if (Array.isArray(item.artist)) {
+                            desc = item.artist.join(', ');
+                        } else if (typeof item.artist === 'string') {
+                            desc = item.artist;
+                        }
+                    }
                 }
 
                 title = cleanLabel(title);
@@ -529,6 +584,10 @@ function setActiveSection(item) {
     if (item) {
         if (item.type === 'channel') section = 'btn-livetv';
         else if (item.file && item.file.indexOf('plugin://plugin.video.youtube') === 0) section = 'btn-youtube';
+        // Si es una canción o audio, no marcar ninguna sección
+        else if (item.type === 'song' || item.type === 'music' || activePlayerType === 'audio') {
+            section = '';
+        }
         else if (item.file) section = 'btn-local';
     }
     ['btn-livetv', 'btn-youtube', 'btn-local'].forEach(id => {
@@ -544,6 +603,9 @@ refreshGuiState();
 // =========================================
 // BOTONES DEL MANDO
 // =========================================
+let okLongPressHandler = null;
+let tvLongPressHandler = null;
+
 async function goNext() {
     const pid = activePlayerId !== null ? activePlayerId : 1;
     const result = await sendKodiCommand('Player.GoTo', { playerid: pid, to: 'next' }, true);
@@ -553,6 +615,10 @@ async function goNext() {
 document.querySelectorAll('button[data-action]').forEach(button => {
     if (button.dataset.action === 'Power') return;
     button.addEventListener('click', async () => {
+        if (button.classList.contains('btn-ok') && okLongPressHandler && okLongPressHandler.isLongPressed()) {
+            return;
+        }
+
         const action = button.dataset.action;
         let method = '';
         let params = {};
@@ -598,40 +664,18 @@ document.querySelectorAll('button[data-action]').forEach(button => {
     });
 });
 
+// Mantener pulsado OK: abrir configuración
+okLongPressHandler = setupLongPress(document.querySelector('.btn-ok'), 800, openSetup);
+
+// Mantener pulsado TV: ejecutar el addon que lanza el .bat
+tvLongPressHandler = setupLongPress(document.getElementById('btn-livetv'), 800, runTvBat);
+
 // =========================================
-// BOTÓN POWER (Configuración 0.8s, Click normal apaga y vuelve a la web)
+// BOTÓN POWER (Click: apagar y volver a la web)
 // =========================================
 const powerBtn = document.querySelector('button[data-action="Power"]');
-const POWER_HOLD_MS = 800;
-let powerTimer = null;
-let powerHeld = false;
-let powerLastTouch = 0;
-
-function powerPressStart() {
-    clearTimeout(powerTimer);
-    powerTimer = setTimeout(() => {
-        powerHeld = true;
-        if (navigator.vibrate) navigator.vibrate(50);
-        openSetup();
-    }, POWER_HOLD_MS);
-}
-
-function powerPressEnd() {
-    clearTimeout(powerTimer);
-    if (powerHeld) setTimeout(() => { powerHeld = false; }, 500);
-}
-
-powerBtn.addEventListener('touchstart', () => { powerLastTouch = Date.now(); powerPressStart(); }, { passive: true });
-powerBtn.addEventListener('touchend', () => { powerLastTouch = Date.now(); powerPressEnd(); });
-powerBtn.addEventListener('touchcancel', powerPressEnd);
-powerBtn.addEventListener('mousedown', () => { if (Date.now() - powerLastTouch > 800) powerPressStart(); });
-powerBtn.addEventListener('mouseup', powerPressEnd);
-powerBtn.addEventListener('mouseleave', powerPressEnd);
-powerBtn.addEventListener('contextmenu', e => e.preventDefault());
 powerBtn.addEventListener('click', () => {
-    if (powerHeld) return;
     sendKodiCommand('System.Shutdown');
-    // Volver a la web que abrió el mando tras apagar Kodi
     setTimeout(() => {
         window.location.href = KODOLA_HOME_URL;
     }, 1200);
@@ -671,6 +715,7 @@ const tvGroups = document.getElementById('tv-groups');
 const tvChannels = document.getElementById('tv-channels');
 
 document.getElementById('btn-livetv').addEventListener('click', () => {
+    if (tvLongPressHandler && tvLongPressHandler.isLongPressed()) return;
     tvOverlay.classList.remove('hidden');
     loadChannelGroups();
 });
@@ -863,7 +908,7 @@ document.getElementById('btn-local').addEventListener('click', () => {
     localHistory = [];
     const path = getLocalPath();
     if (!path) {
-        localItems.innerHTML = '<span style="color:white;">Configura la ruta de películas (mantén pulsado el botón de apagar 0.8s).</span>';
+        localItems.innerHTML = '<span style="color:white;">Configura la ruta de películas (mantén pulsado OK 0.8s).</span>';
         return;
     }
     loadLocalFiles(path, 'Películas');
@@ -1041,7 +1086,6 @@ function startKidsTimerIfNeeded() {
         if (elapsed >= lim * 60000) {
             clearInterval(kidsTimerInterval);
             kidsTimerInterval = null;
-            // Application.Quit cierra Kodi sin apagar el PC
             sendKodiCommand('Application.Quit');
             setTimeout(() => { window.location.href = KODOLA_HOME_URL; }, 1500);
         }
