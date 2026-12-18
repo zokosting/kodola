@@ -442,7 +442,7 @@ async function getEpgNow(channelId) {
         if (current) {
             let epgTitle = current.title || '';
             let epgPlot = current.plot || current.plotoutline || '';
-            if (epgTitle && epgPlot) return `${epgTitle}\n${epgPlot}`;
+            if (epgTitle && epgPlot) return `${epgTitle} • \n${epgPlot}`;
             return epgTitle || epgPlot;
         }
     } catch (e) {}
@@ -467,7 +467,7 @@ async function updateMediaTitle() {
 
             const dataItem = await kodiRpc('Player.GetItem', {
                 playerid: playerId,
-                properties: ['title', 'showtitle', 'plot', 'plotoutline', 'tagline', 'file', 'artist']
+                properties: ['title', 'showtitle', 'plot', 'plotoutline', 'tagline', 'file', 'artist', 'album']
             }, 3);
 
             if (dataItem.result && dataItem.result.item) {
@@ -479,20 +479,32 @@ async function updateMediaTitle() {
                     title = item.label || item.channelname || "Canal";
                     const epgTitle = item.title || '';
                     const epgPlot = item.plot || item.plotoutline || item.tagline || '';
-                    if (epgTitle && epgPlot) desc = epgTitle + '\n' + epgPlot;
+                    if (epgTitle && epgPlot) desc = epgTitle + ' • \n' + epgPlot;
                     else desc = epgTitle || epgPlot;
                 } else {
                     title = item.title || item.label || "Reproduciendo";
                     if (item.showtitle) title = item.showtitle + " - " + title;
                     desc = item.plot || item.plotoutline || item.tagline || '';
 
-                    // Si es una canción (audio), mostrar artista en la descripción
+                    // Si es una canción (audio), mostrar artista y álbum en la descripción
                     if (!desc && (item.type === 'song' || activePlayerType === 'audio')) {
+                        let artist = '';
                         if (Array.isArray(item.artist)) {
-                            desc = item.artist.join(', ');
+                            artist = item.artist.join(', ');
                         } else if (typeof item.artist === 'string') {
-                            desc = item.artist;
+                            artist = item.artist;
                         }
+
+                        let album = '';
+                        if (Array.isArray(item.album)) {
+                            album = item.album.join(', ');
+                        } else if (typeof item.album === 'string') {
+                            album = item.album;
+                        }
+
+                        if (artist && album) desc = artist + ' • \n' + album;
+                        else if (artist) desc = artist;
+                        else if (album) desc = album;
                     }
                 }
 
@@ -584,7 +596,6 @@ function setActiveSection(item) {
     if (item) {
         if (item.type === 'channel') section = 'btn-livetv';
         else if (item.file && item.file.indexOf('plugin://plugin.video.youtube') === 0) section = 'btn-youtube';
-        // Si es una canción o audio, no marcar ninguna sección
         else if (item.type === 'song' || item.type === 'music' || activePlayerType === 'audio') {
             section = '';
         }
