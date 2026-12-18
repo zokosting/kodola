@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="webinterface.kodola"
        name="kodola"
-       version="2.5.0"
+       version="2.5.5"
        provider-name="EREBOR">
     <requires>
         <import addon="xbmc.webinterface" version="1.0.0"/>

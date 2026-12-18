@@ -69,6 +69,7 @@ html, body {
     line-height: 1.05;
     /*margin-bottom: 0.8vmin;*/
     margin-top: 1vmin;
+    white-space: pre-line;
 }
 
 .kodi-icon {
@@ -115,7 +116,7 @@ html, body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    /*justify-content: center;*/
     padding: 1vmin 0;
     background: none;
     border: none;

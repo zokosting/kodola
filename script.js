@@ -396,7 +396,7 @@ async function getEpgNow(channelId) {
         if (current) {
             let epgTitle = current.title || '';
             let epgPlot = current.plot || current.plotoutline || '';
-            if (epgTitle && epgPlot) return `${epgTitle} - ${epgPlot}`;
+            if (epgTitle && epgPlot) return `${epgTitle}\n${epgPlot}`;
             return epgTitle || epgPlot;
         }
     } catch (e) {}
@@ -433,7 +433,7 @@ async function updateMediaTitle() {
                     title = item.label || item.channelname || "Canal";
                     const epgTitle = item.title || '';
                     const epgPlot = item.plot || item.plotoutline || item.tagline || '';
-                    if (epgTitle && epgPlot) desc = epgTitle + ' - ' + epgPlot;
+                    if (epgTitle && epgPlot) desc = epgTitle + '\n' + epgPlot;
                     else desc = epgTitle || epgPlot;
                 } else {
                     title = item.title || item.label || "Reproduciendo";
